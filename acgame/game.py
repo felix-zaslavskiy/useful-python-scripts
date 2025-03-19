@@ -132,7 +132,7 @@ class ACGame:
             house_frame = ttk.Frame(self.houses_frame)
             house_frame.pack(side=tk.LEFT, padx=5)
 
-            selection_canvas = tk.Canvas(house_frame, width=140, height=270, highlightthickness=0)
+            selection_canvas = tk.Canvas(house_frame, width=140, height=275, highlightthickness=0)
             selection_canvas.pack()
 
             frame = ttk.Frame(selection_canvas)
@@ -164,12 +164,12 @@ class ACGame:
 
             # New AC Display
             ac_canvas = tk.Canvas(frame, width=60, height=60, bg='white')
-            ac_canvas.pack(pady=2)
+            ac_canvas.pack(pady=0)
             center_x, center_y = 30, 30
             # Rectangular outline
-            ac_box = ac_canvas.create_rectangle(5, 5, 55, 55, outline='black', width=2)
+            ac_box = ac_canvas.create_rectangle(2, 2, 58, 58, outline='black', width=2)
             # Thicker fan circle
-            fan_circle = ac_canvas.create_oval(center_x-20, center_y-20, center_x+20, center_y+20, outline='gray', width=3)
+            fan_circle = ac_canvas.create_oval(center_x-20, center_y-20, center_x+20, center_y+20, outline='gray', width=2)
             # Fan blades
             blades = [
                 ac_canvas.create_line(center_x, center_y, center_x+15, center_y, width=2),
@@ -192,7 +192,7 @@ class ACGame:
             house_energy_canvas.pack(side=tk.LEFT)
             house_energy_bar = house_energy_canvas.create_rectangle(1, 1, 1, 19, fill='green')
 
-            rect = selection_canvas.create_rectangle(5, 25, 135, 268, outline='black', width=2, state='hidden')
+            rect = selection_canvas.create_rectangle(5, 25, 135, 275, outline='black', width=2, state='hidden')
             tri = selection_canvas.create_polygon(70, 5, 5, 25, 135, 25, outline='black', width=2, state='hidden')
 
             self.house_controls.append({
@@ -420,7 +420,8 @@ class ACGame:
                     ac_canvas.coords(blade, center_x, center_y, x, y)
 
                 # Blinking lights
-                self.light_states[i] = not self.light_states[i]
+                if random.random() < 0.1:  # 10% chance to switch colors
+                    self.light_states[i] = not self.light_states[i]
                 light1_color = 'red' if self.light_states[i] else 'yellow'
                 light2_color = 'yellow' if self.light_states[i] else 'red'
                 ac_canvas.itemconfig(house['lights'][0], fill=light1_color)
