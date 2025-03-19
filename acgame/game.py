@@ -17,7 +17,7 @@ class ACGame:
             'max_thermostat_temp': 90,
             'min_outside_temp': 60,
             'max_outside_temp': 95,
-            'house_comfort_temps': [70, 72, 74],  # Zach=70°F, Dad=72°F, Mom=74°F
+            'house_comfort_temps': [70, 72, 74],
             'comfort_factor': 5,
             'energy_factor': 2.5,
             'max_energy': 100,
@@ -37,7 +37,7 @@ class ACGame:
         self.thermostats = [self.config['house_comfort_temps'][i] for i in range(self.num_houses)]
         self.house_temps = [self.config['house_comfort_temps'][i] for i in range(self.num_houses)]
         self.comfort_levels = [100] * self.num_houses
-        self.prev_comfort_levels = [100] * self.num_houses  # New: Track previous comfort for transitions
+        self.prev_comfort_levels = [100] * self.num_houses
         self.ac_on = [True] * self.num_houses
         self.energy_use = 0
         self.game_over = False
@@ -51,15 +51,16 @@ class ACGame:
         self.update_game_id = None
         self.high_comfort_seconds = 0
         self.bonus_awarded = False
+        self.light_states = [True] * self.num_houses  # New: Track light state (True = red, False = yellow)
 
         self.fan_sound = pygame.mixer.Sound("fan_hum.mp3")
         self.fan_sound.set_volume(0.5)
-        self.happy_sound = pygame.mixer.Sound("happy.mp3")  # New: Happy sound
+        self.happy_sound = pygame.mixer.Sound("happy.mp3")
         self.happy_sound.set_volume(0.7)
-        self.unhappy_sound = pygame.mixer.Sound("unhappy.mp3")  # New: Unhappy sound
+        self.unhappy_sound = pygame.mixer.Sound("unhappy.mp3")
         self.unhappy_sound.set_volume(0.7)
-        self.channels = [pygame.mixer.Channel(i) for i in range(self.num_houses)]  # Fan sounds
-        self.comfort_channel = pygame.mixer.Channel(self.num_houses)  # New: Separate channel for comfort sounds
+        self.channels = [pygame.mixer.Channel(i) for i in range(self.num_houses)]
+        self.comfort_channel = pygame.mixer.Channel(self.num_houses)
 
         self.house_controls = []
         self.create_widgets()
@@ -161,16 +162,24 @@ class ACGame:
             temp_bar = temp_canvas.create_rectangle(1, 1, 101, 19, fill=self.get_temp_color(self.config['house_comfort_temps'][i]))
             temp_text = temp_canvas.create_text(51, 10, text=f"{self.config['house_comfort_temps'][i]}°F", font=("Arial", 10), fill='black')
 
-            fan_canvas = tk.Canvas(frame, width=50, height=50, bg='white')
-            fan_canvas.pack(pady=2)
-            center_x, center_y = 25, 25
-            fan_canvas.create_oval(center_x-20, center_y-20, center_x+20, center_y+20, outline='gray')
+            # New AC Display
+            ac_canvas = tk.Canvas(frame, width=60, height=60, bg='white')
+            ac_canvas.pack(pady=2)
+            center_x, center_y = 30, 30
+            # Rectangular outline
+            ac_box = ac_canvas.create_rectangle(5, 5, 55, 55, outline='black', width=2)
+            # Thicker fan circle
+            fan_circle = ac_canvas.create_oval(center_x-20, center_y-20, center_x+20, center_y+20, outline='gray', width=3)
+            # Fan blades
             blades = [
-                fan_canvas.create_line(center_x, center_y, center_x+15, center_y, width=2),
-                fan_canvas.create_line(center_x, center_y, center_x, center_y+15, width=2),
-                fan_canvas.create_line(center_x, center_y, center_x-15, center_y, width=2),
-                fan_canvas.create_line(center_x, center_y, center_x, center_y-15, width=2)
+                ac_canvas.create_line(center_x, center_y, center_x+15, center_y, width=2),
+                ac_canvas.create_line(center_x, center_y, center_x, center_y+15, width=2),
+                ac_canvas.create_line(center_x, center_y, center_x-15, center_y, width=2),
+                ac_canvas.create_line(center_x, center_y, center_x, center_y-15, width=2)
             ]
+            # Blinking lights (two squares)
+            light1 = ac_canvas.create_rectangle(45, 5, 50, 10, fill='red')
+            light2 = ac_canvas.create_rectangle(50, 5, 55, 10, fill='yellow')
 
             energy_frame = ttk.Frame(frame)
             energy_frame.pack(pady=2)
@@ -195,8 +204,11 @@ class ACGame:
                 'temp_canvas': temp_canvas,
                 'temp_bar': temp_bar,
                 'temp_text': temp_text,
-                'fan_canvas': fan_canvas,
+                'ac_canvas': ac_canvas,  # Updated from fan_canvas
                 'fan_blades': blades,
+                'fan_circle': fan_circle,  # New: Store circle for potential updates
+                'ac_box': ac_box,  # New: Store box for potential updates
+                'lights': [light1, light2],  # New: Store lights for animation
                 'ssd_canvas': ssd_canvas,
                 'ssd_segments': ssd_segments,
                 'comfort_label': comfort_label,
@@ -395,16 +407,24 @@ class ACGame:
         if not self.game_started or self.game_over:
             return
         for i, house in enumerate(self.house_controls):
+            ac_canvas = house['ac_canvas']
             if self.ac_on[i]:
                 temp = self.thermostats[i]
                 speed = int(30 - (temp - self.config['min_thermostat_temp']) * (25 / (self.config['max_thermostat_temp'] - self.config['min_thermostat_temp'])))
                 self.fan_angles[i] = (self.fan_angles[i] + speed) % 360
-                center_x, center_y = 25, 25
+                center_x, center_y = 30, 30
                 for j, blade in enumerate(house['fan_blades']):
                     angle = math.radians(self.fan_angles[i] + j * 90)
                     x = center_x + 15 * math.cos(angle)
                     y = center_y + 15 * math.sin(angle)
-                    house['fan_canvas'].coords(blade, center_x, center_y, x, y)
+                    ac_canvas.coords(blade, center_x, center_y, x, y)
+
+                # Blinking lights
+                self.light_states[i] = not self.light_states[i]
+                light1_color = 'red' if self.light_states[i] else 'yellow'
+                light2_color = 'yellow' if self.light_states[i] else 'red'
+                ac_canvas.itemconfig(house['lights'][0], fill=light1_color)
+                ac_canvas.itemconfig(house['lights'][1], fill=light2_color)
 
                 if i == self.selected_house:
                     volume = max(0.1, 1.0 - (temp - self.config['min_thermostat_temp']) / (self.config['max_thermostat_temp'] - self.config['min_thermostat_temp'] + 4))
@@ -414,12 +434,15 @@ class ACGame:
                 else:
                     self.channels[i].stop()
             else:
-                center_x, center_y = 25, 25
+                center_x, center_y = 30, 30
                 for j, blade in enumerate(house['fan_blades']):
                     angle = math.radians(j * 90)
                     x = center_x + 15 * math.cos(angle)
                     y = center_y + 15 * math.sin(angle)
-                    house['fan_canvas'].coords(blade, center_x, center_y, x, y)
+                    ac_canvas.coords(blade, center_x, center_y, x, y)
+                # Lights off when AC is off
+                ac_canvas.itemconfig(house['lights'][0], fill='gray')
+                ac_canvas.itemconfig(house['lights'][1], fill='gray')
                 self.channels[i].stop()
 
         self.root.after(50, self.animate_fans)
@@ -433,14 +456,13 @@ class ACGame:
         prev_comfort = self.prev_comfort_levels[house_index]
         self.comfort_levels[house_index] = comfort
 
-        # Sound effects for selected house
         if house_index == self.selected_house and not self.comfort_channel.get_busy():
-            if prev_comfort <= 90 and comfort > 90:  # Crossing 90% upward
+            if prev_comfort <= 90 and comfort > 90:
                 self.comfort_channel.play(self.happy_sound)
-            elif prev_comfort >= 70 and comfort < 70:  # Crossing 70% downward
+            elif prev_comfort >= 70 and comfort < 70:
                 self.comfort_channel.play(self.unhappy_sound)
 
-        self.prev_comfort_levels[house_index] = comfort  # Update previous comfort
+        self.prev_comfort_levels[house_index] = comfort
 
         comfort_width = (comfort / 100) * 100
         comfort_color = 'red' if comfort < 50 else 'yellow' if comfort < 80 else 'green'
