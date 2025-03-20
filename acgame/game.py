@@ -53,6 +53,9 @@ class ACGame:
         self.high_comfort_seconds = 0
         self.bonus_awarded = False
         self.light_states = [True] * self.num_houses
+        self.humidity_levels = [50] * self.num_houses  # Initial humidity at 50%
+        self.humidifier_on = [False] * self.num_houses  # Humidifier off by default
+        self.ideal_humidity = [50, 55, 60]  # Ideal humidity per house (Zach, Dad, Mom)
 
         self.best_score = 0
         self.load_best_score()
@@ -73,7 +76,8 @@ class ACGame:
         self.root.bind('<Right>', self.select_next_house)
         self.root.bind('<Up>', self.increase_temp)
         self.root.bind('<Down>', self.decrease_temp)
-        self.root.bind('<KeyRelease-s>', self.start_game)
+        self.root.bind('<KeyRelease-s>', self.start_game)  # Changed to KeyRelease
+        self.root.bind('h', self.toggle_humidifier)  # Toggle humidifier with 'H'
 
     def load_best_score(self):
         try:
@@ -127,13 +131,11 @@ class ACGame:
         self.left_pane_meters = ttk.Frame(self.meters_frame)
         self.left_pane_meters.pack(side=tk.LEFT, fill=tk.Y)
 
-        # Sub-frame for Best Score
         self.best_score_subframe = ttk.Frame(self.left_pane_meters)
         self.best_score_subframe.pack(side=tk.TOP)
         self.best_score_label = ttk.Label(self.best_score_subframe, text=f"All-Time Best: {self.best_score}", font=("Arial", 14))
         self.best_score_label.pack(side=tk.LEFT, padx=5)
 
-        # Sub-frame for Energy, Comfort, and Score/Sec
         self.bars_subframe = ttk.Frame(self.left_pane_meters)
         self.bars_subframe.pack(side=tk.LEFT, fill=tk.X)
 
@@ -194,10 +196,10 @@ class ACGame:
             ssd_canvas.pack(pady=2)
             ssd_segments = self.create_ssd(ssd_canvas, self.config['house_comfort_temps'][i])
 
-            temp_canvas = tk.Canvas(frame, width=102, height=20, bg='white', highlightthickness=1, highlightbackground='black')
+            temp_canvas = tk.Canvas(frame, width=130, height=20, bg='white', highlightthickness=1, highlightbackground='black')
             temp_canvas.pack(pady=2)
-            temp_bar = temp_canvas.create_rectangle(1, 1, 101, 19, fill=self.get_temp_color(self.config['house_comfort_temps'][i]))
-            temp_text = temp_canvas.create_text(51, 10, text=f"{self.config['house_comfort_temps'][i]}°F", font=("Arial", 10), fill='black')
+            temp_bar = temp_canvas.create_rectangle(1, 1, 129, 19, fill=self.get_temp_color(self.config['house_comfort_temps'][i]))
+            temp_text = temp_canvas.create_text(65, 10, text=f"{self.config['house_comfort_temps'][i]}°F {self.humidity_levels[i]}%", font=("Arial", 10), fill='black')
 
             ac_canvas = tk.Canvas(frame, width=60, height=60, bg='white')
             ac_canvas.pack(pady=0)
@@ -212,6 +214,7 @@ class ACGame:
             ]
             light1 = ac_canvas.create_rectangle(45, 5, 50, 10, fill='red')
             light2 = ac_canvas.create_rectangle(50, 5, 55, 10, fill='yellow')
+            humidifier_text = ac_canvas.create_text(55, 55, text="H", font=("Arial", 10, "bold"), fill="blue", state='hidden')
 
             energy_frame = ttk.Frame(frame)
             energy_frame.pack(pady=2)
@@ -241,6 +244,7 @@ class ACGame:
                 'fan_circle': fan_circle,
                 'ac_box': ac_box,
                 'lights': [light1, light2],
+                'humidifier_text': humidifier_text,
                 'ssd_canvas': ssd_canvas,
                 'ssd_segments': ssd_segments,
                 'comfort_label': comfort_label,
@@ -305,6 +309,8 @@ class ACGame:
             self.thermostats[i] = max(self.config['min_thermostat_temp'], min(self.config['max_thermostat_temp'], self.thermostats[i]))
             self.house_temps[i] = self.thermostats[i]
             self.ac_on[i] = self.outside_temp > self.thermostats[i]
+            self.humidity_levels[i] = 50  # Reset humidity to 50%
+            self.humidifier_on[i] = False  # Humidifiers off at start
             self.update_house_display(i)
 
         self.energy_canvas.coords(self.energy_bar, 1, 1, 1, 19)
@@ -352,6 +358,10 @@ class ACGame:
                 self.thermostats[self.selected_house] = max(self.config['min_thermostat_temp'], temp - 1)
                 house = self.house_controls[self.selected_house]
                 house['ssd_segments'] = self.update_ssd(house['ssd_canvas'], house['ssd_segments'], self.thermostats[self.selected_house])
+
+    def toggle_humidifier(self, event):
+        if not self.game_over and self.game_started:
+            self.humidifier_on[self.selected_house] = not self.humidifier_on[self.selected_house]
 
     def create_ssd(self, canvas, temp):
         segments = [
@@ -502,9 +512,10 @@ class ACGame:
         house['comfort_label'].config(text=f"Comfort: {comfort:.0f}%")
 
         temp_color = self.get_temp_color(house_temp)
-        house['temp_canvas'].coords(house['temp_bar'], 1, 1, 101, 19)
+        house['temp_canvas'].coords(house['temp_bar'], 1, 1, 129, 19)
         house['temp_canvas'].itemconfig(house['temp_bar'], fill=temp_color)
-        house['temp_canvas'].itemconfig(house['temp_text'], text=f"{house_temp}°F")
+        house['temp_canvas'].itemconfig(house['temp_text'], text=f"{house_temp}°F {self.humidity_levels[house_index]}%")
+        house['ac_canvas'].itemconfig(house['humidifier_text'], state='normal' if self.humidifier_on[house_index] else 'hidden')
 
         house['ssd_segments'] = self.update_ssd(house['ssd_canvas'], house['ssd_segments'], thermostat)
 
@@ -542,11 +553,25 @@ class ACGame:
 
             house_temp = self.house_temps[i]
             ideal_temp = self.config['house_comfort_temps'][i]
-            comfort = max(0, 100 - abs(house_temp - ideal_temp) * self.config['comfort_factor'])
+            humidity = self.humidity_levels[i]
+            ideal_humidity = self.ideal_humidity[i]
+
+            # Update humidity
+            if self.humidifier_on[i]:
+                self.humidity_levels[i] = min(100, humidity + 2)
+            else:
+                self.humidity_levels[i] = max(0, humidity - 1 - (2 if self.ac_on[i] else 0))
+
+            # Comfort from temp and humidity
+            temp_comfort = max(0, 100 - abs(house_temp - ideal_temp) * self.config['comfort_factor'])
+            humidity_comfort = max(0, 100 - abs(humidity - ideal_humidity) * self.config['comfort_factor'])
+            comfort = (temp_comfort + humidity_comfort) / 2
             self.comfort_levels[i] = comfort
             total_comfort += comfort
 
             house_energy = (max(0, self.outside_temp - thermostat) * self.config['energy_factor']) if self.ac_on[i] else 0
+            if self.humidifier_on[i]:
+                house_energy += 5  # Humidifier energy cost
             house_energy_values.append(house_energy)
 
             self.update_house_display(i)
