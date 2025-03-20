@@ -3,6 +3,7 @@ from tkinter import ttk
 import math
 import pygame
 import random
+import os
 
 class ACGame:
     def __init__(self, root):
@@ -51,7 +52,11 @@ class ACGame:
         self.update_game_id = None
         self.high_comfort_seconds = 0
         self.bonus_awarded = False
-        self.light_states = [True] * self.num_houses  # New: Track light state (True = red, False = yellow)
+        self.light_states = [True] * self.num_houses
+
+        # New: Best score initialization
+        self.best_score = 0
+        self.load_best_score()
 
         self.fan_sound = pygame.mixer.Sound("fan_hum.mp3")
         self.fan_sound.set_volume(0.5)
@@ -70,6 +75,28 @@ class ACGame:
         self.root.bind('<Up>', self.increase_temp)
         self.root.bind('<Down>', self.decrease_temp)
         self.root.bind('s', self.start_game)
+
+    def load_best_score(self):
+        """Load the best score from bestscore.txt."""
+        try:
+            if os.path.exists("bestscore.txt"):
+                with open("bestscore.txt", "r") as file:
+                    self.best_score = int(file.read().strip())
+            else:
+                self.best_score = 0
+        except (ValueError, IOError):
+            self.best_score = 0  # Default to 0 if file is corrupt or unreadable
+
+    def save_best_score(self):
+        """Save the best score to bestscore.txt if current score is higher."""
+        if self.total_score > self.best_score:
+            self.best_score = self.total_score
+            try:
+                with open("bestscore.txt", "w") as file:
+                    file.write(str(self.best_score))
+            except IOError as e:
+                print(f"Error saving best score: {e}")
+        self.best_score_label.config(text=f"All-Time Best Score: {self.best_score}")
 
     def create_widgets(self):
         self.top_frame = ttk.Frame(self.root)
@@ -96,6 +123,12 @@ class ACGame:
         self.bonus_frame.pack(side=tk.LEFT, padx=20)
         self.bonus_label = ttk.Label(self.bonus_frame, text="", font=("Arial", 20))
         self.bonus_label.pack()
+
+        # New: Best Score Label
+        self.best_score_frame = ttk.LabelFrame(self.root, text="Best Score")
+        self.best_score_frame.pack(padx=10, pady=5)
+        self.best_score_label = ttk.Label(self.best_score_frame, text=f"All-Time Best Score: {self.best_score}", font=("Arial", 14))
+        self.best_score_label.pack()
 
         self.meters_frame = ttk.Frame(self.root)
         self.meters_frame.pack(padx=10, pady=5)
@@ -162,22 +195,17 @@ class ACGame:
             temp_bar = temp_canvas.create_rectangle(1, 1, 101, 19, fill=self.get_temp_color(self.config['house_comfort_temps'][i]))
             temp_text = temp_canvas.create_text(51, 10, text=f"{self.config['house_comfort_temps'][i]}°F", font=("Arial", 10), fill='black')
 
-            # New AC Display
             ac_canvas = tk.Canvas(frame, width=60, height=60, bg='white')
             ac_canvas.pack(pady=0)
             center_x, center_y = 30, 30
-            # Rectangular outline
             ac_box = ac_canvas.create_rectangle(2, 2, 58, 58, outline='black', width=2)
-            # Thicker fan circle
             fan_circle = ac_canvas.create_oval(center_x-20, center_y-20, center_x+20, center_y+20, outline='gray', width=2)
-            # Fan blades
             blades = [
                 ac_canvas.create_line(center_x, center_y, center_x+15, center_y, width=2),
                 ac_canvas.create_line(center_x, center_y, center_x, center_y+15, width=2),
                 ac_canvas.create_line(center_x, center_y, center_x-15, center_y, width=2),
                 ac_canvas.create_line(center_x, center_y, center_x, center_y-15, width=2)
             ]
-            # Blinking lights (two squares)
             light1 = ac_canvas.create_rectangle(45, 5, 50, 10, fill='red')
             light2 = ac_canvas.create_rectangle(50, 5, 55, 10, fill='yellow')
 
@@ -204,11 +232,11 @@ class ACGame:
                 'temp_canvas': temp_canvas,
                 'temp_bar': temp_bar,
                 'temp_text': temp_text,
-                'ac_canvas': ac_canvas,  # Updated from fan_canvas
+                'ac_canvas': ac_canvas,
                 'fan_blades': blades,
-                'fan_circle': fan_circle,  # New: Store circle for potential updates
-                'ac_box': ac_box,  # New: Store box for potential updates
-                'lights': [light1, light2],  # New: Store lights for animation
+                'fan_circle': fan_circle,
+                'ac_box': ac_box,
+                'lights': [light1, light2],
                 'ssd_canvas': ssd_canvas,
                 'ssd_segments': ssd_segments,
                 'comfort_label': comfort_label,
@@ -419,8 +447,7 @@ class ACGame:
                     y = center_y + 15 * math.sin(angle)
                     ac_canvas.coords(blade, center_x, center_y, x, y)
 
-                # Blinking lights
-                if random.random() < 0.1:  # 10% chance to switch colors
+                if random.random() < 0.1:
                     self.light_states[i] = not self.light_states[i]
                 light1_color = 'red' if self.light_states[i] else 'yellow'
                 light2_color = 'yellow' if self.light_states[i] else 'red'
@@ -441,7 +468,6 @@ class ACGame:
                     x = center_x + 15 * math.cos(angle)
                     y = center_y + 15 * math.sin(angle)
                     ac_canvas.coords(blade, center_x, center_y, x, y)
-                # Lights off when AC is off
                 ac_canvas.itemconfig(house['lights'][0], fill='gray')
                 ac_canvas.itemconfig(house['lights'][1], fill='gray')
                 self.channels[i].stop()
@@ -574,9 +600,9 @@ class ACGame:
         popup = tk.Toplevel()
         popup.title(title)
         ttk.Label(popup, text=message).pack(padx=20, pady=20)
-        ok_button = ttk.Button(popup, text="OK", command=popup.destroy)
+        ok_button = ttk.Button(popup, text="OK", command=lambda: [self.save_best_score(), popup.destroy()])
         ok_button.pack(pady=10)
-        popup.bind('<Return>', lambda event: popup.destroy())
+        popup.bind('<Return>', lambda event: [self.save_best_score(), popup.destroy()])
         popup.focus_set()
 
 def main():
