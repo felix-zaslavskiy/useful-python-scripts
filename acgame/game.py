@@ -54,7 +54,6 @@ class ACGame:
         self.bonus_awarded = False
         self.light_states = [True] * self.num_houses
 
-        # New: Best score initialization
         self.best_score = 0
         self.load_best_score()
 
@@ -77,7 +76,6 @@ class ACGame:
         self.root.bind('s', self.start_game)
 
     def load_best_score(self):
-        """Load the best score from bestscore.txt."""
         try:
             if os.path.exists("bestscore.txt"):
                 with open("bestscore.txt", "r") as file:
@@ -85,10 +83,9 @@ class ACGame:
             else:
                 self.best_score = 0
         except (ValueError, IOError):
-            self.best_score = 0  # Default to 0 if file is corrupt or unreadable
+            self.best_score = 0
 
     def save_best_score(self):
-        """Save the best score to bestscore.txt if current score is higher."""
         if self.total_score > self.best_score:
             self.best_score = self.total_score
             try:
@@ -96,7 +93,7 @@ class ACGame:
                     file.write(str(self.best_score))
             except IOError as e:
                 print(f"Error saving best score: {e}")
-        self.best_score_label.config(text=f"All-Time Best Score: {self.best_score}")
+        self.best_score_label.config(text=f"All-Time Best: {self.best_score}")
 
     def create_widgets(self):
         self.top_frame = ttk.Frame(self.root)
@@ -124,14 +121,12 @@ class ACGame:
         self.bonus_label = ttk.Label(self.bonus_frame, text="", font=("Arial", 20))
         self.bonus_label.pack()
 
-        # New: Best Score Label
-        self.best_score_frame = ttk.LabelFrame(self.root, text="Best Score")
-        self.best_score_frame.pack(padx=10, pady=5)
-        self.best_score_label = ttk.Label(self.best_score_frame, text=f"All-Time Best Score: {self.best_score}", font=("Arial", 14))
-        self.best_score_label.pack()
-
         self.meters_frame = ttk.Frame(self.root)
         self.meters_frame.pack(padx=10, pady=5)
+
+        # New: Best Score Label in meters_frame
+        self.best_score_label = ttk.Label(self.meters_frame, text=f"All-Time Best: {self.best_score}", font=("Arial", 14))
+        self.best_score_label.pack(side=tk.LEFT, padx=5)
 
         self.energy_frame = ttk.LabelFrame(self.meters_frame, text="Energy Meter")
         self.energy_frame.pack(side=tk.LEFT, padx=5)
