@@ -124,11 +124,17 @@ class ACGame:
         self.meters_frame = ttk.Frame(self.root)
         self.meters_frame.pack(padx=10, pady=5)
 
-        # New: Best Score Label in meters_frame
-        self.best_score_label = ttk.Label(self.meters_frame, text=f"All-Time Best: {self.best_score}", font=("Arial", 14))
+        # Sub-frame for Best Score
+        self.best_score_subframe = ttk.Frame(self.meters_frame)
+        self.best_score_subframe.pack(side=tk.TOP, fill=tk.X)
+        self.best_score_label = ttk.Label(self.best_score_subframe, text=f"All-Time Best: {self.best_score}", font=("Arial", 14))
         self.best_score_label.pack(side=tk.LEFT, padx=5)
 
-        self.energy_frame = ttk.LabelFrame(self.meters_frame, text="Energy Meter")
+        # Sub-frame for Energy, Comfort, and Score/Sec
+        self.bars_subframe = ttk.Frame(self.meters_frame)
+        self.bars_subframe.pack(side=tk.TOP, fill=tk.X)
+
+        self.energy_frame = ttk.LabelFrame(self.bars_subframe, text="Energy Meter")
         self.energy_frame.pack(side=tk.LEFT, padx=5)
         self.energy_canvas = tk.Canvas(self.energy_frame, width=202, height=20, bg='white', highlightthickness=1, highlightbackground='black')
         self.energy_canvas.pack()
@@ -136,7 +142,7 @@ class ACGame:
         self.energy_label = ttk.Label(self.energy_frame, text=f"Energy: {self.energy_use:.1f}/{self.config['max_energy']}")
         self.energy_label.pack()
 
-        self.overall_comfort_frame = ttk.LabelFrame(self.meters_frame, text="Overall Comfort")
+        self.overall_comfort_frame = ttk.LabelFrame(self.bars_subframe, text="Overall Comfort")
         self.overall_comfort_frame.pack(side=tk.LEFT, padx=5)
         self.comfort_canvas = tk.Canvas(self.overall_comfort_frame, width=202, height=20, bg='white', highlightthickness=1, highlightbackground='black')
         self.comfort_canvas.pack()
@@ -144,7 +150,7 @@ class ACGame:
         self.comfort_percent_label = ttk.Label(self.overall_comfort_frame, text="100/100%")
         self.comfort_percent_label.pack()
 
-        self.score_per_second_frame = ttk.LabelFrame(self.meters_frame, text="Score/Sec")
+        self.score_per_second_frame = ttk.LabelFrame(self.bars_subframe, text="Score/Sec")
         self.score_per_second_frame.pack(side=tk.RIGHT, padx=5)
         self.score_canvas = tk.Canvas(self.score_per_second_frame, width=20, height=202, bg='white', highlightthickness=1, highlightbackground='black')
         self.score_canvas.pack()
