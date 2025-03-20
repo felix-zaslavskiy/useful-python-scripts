@@ -73,7 +73,7 @@ class ACGame:
         self.root.bind('<Right>', self.select_next_house)
         self.root.bind('<Up>', self.increase_temp)
         self.root.bind('<Down>', self.decrease_temp)
-        self.root.bind('s', self.start_game)
+        self.root.bind('<KeyRelease-s>', self.start_game)
 
     def load_best_score(self):
         try:
