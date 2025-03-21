@@ -187,6 +187,9 @@ class ACGame:
             ideal_temp_label = ttk.Label(selection_canvas, text=f"{self.config['house_comfort_temps'][i]}°", font=("Arial", 10), anchor="ne")
             ideal_temp_label.place(x=110, y=26)
 
+            ideal_humidity_label = ttk.Label(selection_canvas, text=f"{self.ideal_humidity[i]}%",font=("Arial", 10), anchor="ne")
+            ideal_humidity_label.place(x=8, y=26)
+
             comfort_canvas = tk.Canvas(frame, width=102, height=20, bg='white', highlightthickness=1, highlightbackground='black')
             comfort_canvas.pack(pady=2)
             comfort_bar = comfort_canvas.create_rectangle(1, 1, 100, 19, fill='green')
