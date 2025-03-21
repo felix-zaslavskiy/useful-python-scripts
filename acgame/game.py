@@ -69,6 +69,8 @@ class ACGame:
         self.channels = [pygame.mixer.Channel(i) for i in range(self.num_houses)]
         self.comfort_channel = pygame.mixer.Channel(self.num_houses)
 
+        self.change_humidity = False
+
         self.house_controls = []
         self.create_widgets()
 
@@ -563,10 +565,13 @@ class ACGame:
             ideal_humidity = self.ideal_humidity[i]
 
             # Update humidity
-            if self.humidifier_on[i]:
-                self.humidity_levels[i] = min(100, humidity + 2)
-            else:
-                self.humidity_levels[i] = max(0, humidity - 1 - (2 if self.ac_on[i] else 0))
+            if self.change_humidity:
+                if self.humidifier_on[i]:
+                    self.humidity_levels[i] = min(100, humidity + 2)
+                else:
+                    self.humidity_levels[i] = max(0, humidity - 1 - (2 if self.ac_on[i] else 0))
+
+            self.change_humidity = not self.change_humidity
 
             # Comfort from temp and humidity
             temp_comfort = max(0, 100 - abs(house_temp - ideal_temp) * self.config['comfort_factor'])
