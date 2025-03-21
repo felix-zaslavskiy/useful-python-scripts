@@ -196,12 +196,12 @@ class ACGame:
             ssd_canvas.pack(pady=2)
             ssd_segments = self.create_ssd(ssd_canvas, self.config['house_comfort_temps'][i])
 
-            temp_canvas = tk.Canvas(frame, width=130, height=20, bg='white', highlightthickness=1, highlightbackground='black')
+            temp_canvas = tk.Canvas(frame, width=102, height=20, bg='white', highlightthickness=1, highlightbackground='black')
             temp_canvas.pack(pady=2)
-            temp_bar = temp_canvas.create_rectangle(1, 1, 129, 19, fill=self.get_temp_color(self.config['house_comfort_temps'][i]))
-            temp_text = temp_canvas.create_text(65, 10, text=f"{self.config['house_comfort_temps'][i]}°F {self.humidity_levels[i]}%", font=("Arial", 10), fill='black')
+            temp_bar = temp_canvas.create_rectangle(1, 1, 101, 19, fill=self.get_temp_color(self.config['house_comfort_temps'][i]))
+            temp_text = temp_canvas.create_text(50, 10, text=f"{self.config['house_comfort_temps'][i]}°F {self.humidity_levels[i]}%", font=("Arial", 10), fill='black')
 
-            ac_canvas = tk.Canvas(frame, width=60, height=60, bg='white')
+            ac_canvas = tk.Canvas(frame, width=70, height=60, bg='white')
             ac_canvas.pack(pady=0)
             center_x, center_y = 30, 30
             ac_box = ac_canvas.create_rectangle(2, 2, 58, 58, outline='black', width=2)
@@ -214,7 +214,7 @@ class ACGame:
             ]
             light1 = ac_canvas.create_rectangle(45, 5, 50, 10, fill='red')
             light2 = ac_canvas.create_rectangle(50, 5, 55, 10, fill='yellow')
-            humidifier_text = ac_canvas.create_text(55, 55, text="H", font=("Arial", 10, "bold"), fill="blue", state='hidden')
+            humidifier_text = ac_canvas.create_text(65, 30, text="H", font=("Arial", 10, "bold"), fill="blue", state='hidden')
 
             energy_frame = ttk.Frame(frame)
             energy_frame.pack(pady=2)
@@ -491,9 +491,15 @@ class ACGame:
     def update_house_display(self, house_index):
         house = self.house_controls[house_index]
         thermostat = self.thermostats[house_index]
+
         house_temp = self.house_temps[house_index]
         ideal_temp = self.config['house_comfort_temps'][house_index]
-        comfort = max(0, 100 - abs(house_temp - ideal_temp) * self.config['comfort_factor'])
+        humidity = self.humidity_levels[house_index]
+        ideal_humidity = self.ideal_humidity[house_index]
+        temp_comfort = max(0, 100 - abs(house_temp - ideal_temp) * self.config['comfort_factor'])
+        humidity_comfort = max(0, 100 - abs(humidity - ideal_humidity) * self.config['comfort_factor'])
+        comfort = (temp_comfort + humidity_comfort) / 2
+
         prev_comfort = self.prev_comfort_levels[house_index]
         self.comfort_levels[house_index] = comfort
 
