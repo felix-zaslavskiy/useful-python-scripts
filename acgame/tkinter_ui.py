@@ -3,7 +3,7 @@ import tkinter as tk
 from tkinter import ttk
 import math
 import pygame
-import os
+import random
 
 class TkinterUI:
     def __init__(self, root, engine):
@@ -231,6 +231,9 @@ class TkinterUI:
 
     def toggle_humidifier(self, event):
         self.engine.toggle_humidifier(self.selected_house)
+        # Immediate update for "H" indicator (like SSD for thermostat)
+        house = self.house_controls[self.selected_house]
+        house['ac_canvas'].itemconfig(house['humidifier_text'], state='normal' if self.engine.humidifier_on[self.selected_house] else 'hidden')
 
     def create_ssd(self, canvas, temp):
         segments = [
@@ -305,7 +308,7 @@ class TkinterUI:
                     y = center_y + 15 * math.sin(angle)
                     ac_canvas.coords(blade, center_x, center_y, x, y)
 
-                if os.urandom(1)[0] / 255.0 < 0.1:  # Approximate random.random()
+                if random.random() < 0.1:  # Match original randomness
                     self.engine.light_states[i] = not self.engine.light_states[i]
                 light1_color = 'red' if self.engine.light_states[i] else 'yellow'
                 light2_color = 'yellow' if self.engine.light_states[i] else 'red'
@@ -362,7 +365,7 @@ class TkinterUI:
 
         house['ssd_segments'] = self.update_ssd(house['ssd_canvas'], house['ssd_segments'], thermostat)
 
-        house_energy = state['house_energy'] + (5 if humidifier_on else 0)
+        house_energy = state['house_energy']
         house_energy_width = (house_energy / self.engine.config['house_energy_bar_max']) * 80
         if house_energy_width > 80:
             house_energy_width = 80
