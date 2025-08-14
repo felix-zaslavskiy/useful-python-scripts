@@ -221,9 +221,13 @@ class TkinterUI:
 
     def increase_temp(self, event):
         self.engine.adjust_thermostat(self.selected_house, 1)
+        house = self.house_controls[self.selected_house]
+        house['ssd_segments'] = self.update_ssd(house['ssd_canvas'], house['ssd_segments'], self.engine.thermostats[self.selected_house])
 
     def decrease_temp(self, event):
         self.engine.adjust_thermostat(self.selected_house, -1)
+        house = self.house_controls[self.selected_house]
+        house['ssd_segments'] = self.update_ssd(house['ssd_canvas'], house['ssd_segments'], self.engine.thermostats[self.selected_house])
 
     def toggle_humidifier(self, event):
         self.engine.toggle_humidifier(self.selected_house)
