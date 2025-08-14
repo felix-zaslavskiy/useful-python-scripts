@@ -144,7 +144,7 @@ class GameEngine:
             thermostat = self.thermostats[i]
             house_energy = (max(0, self.outside_temp - thermostat) * self.config['energy_factor']) if self.ac_on[i] else 0
             if self.humidifier_on[i]:
-                house_energy += 5  # Humidifier energy cost
+                house_energy += self.config['humidifier_energy_cost']  # Humidifier energy cost
             house_energy_values.append(house_energy)
 
         avg_comfort = total_comfort / self.num_houses
@@ -193,6 +193,9 @@ class GameEngine:
 
     def get_house_state(self, house_index):
         if 0 <= house_index < self.num_houses:
+            house_energy = (max(0, self.outside_temp - self.thermostats[house_index]) * self.config['energy_factor']) if self.ac_on[house_index] else 0
+            if self.humidifier_on[house_index]:
+                house_energy += self.config['humidifier_energy_cost']  # Include humidifier cost in per-house energy
             return {
                 'thermostat': self.thermostats[house_index],
                 'house_temp': self.house_temps[house_index],
@@ -203,7 +206,7 @@ class GameEngine:
                 'humidifier_on': self.humidifier_on[house_index],
                 'light_state': self.light_states[house_index],
                 'fan_angle': self.fan_angles[house_index],
-                'house_energy': (max(0, self.outside_temp - self.thermostats[house_index]) * self.config['energy_factor']) if self.ac_on[house_index] else 0,
+                'house_energy': house_energy,
             }
         return None
 

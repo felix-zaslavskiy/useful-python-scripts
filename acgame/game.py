@@ -20,7 +20,8 @@ config = {
     'bonus_points': 100,
     'max_score_per_second': 100,
     'temp_init_spread': 5,
-    'weather_event_chance': 0.05
+    'weather_event_chance': 0.05,
+    'humidifier_energy_cost': 5,
 }
 
 from game_engine import GameEngine
