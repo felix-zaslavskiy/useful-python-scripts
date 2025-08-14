@@ -86,11 +86,10 @@ class TextUI:
         print("\nHouses:")
         for i in range(3):
             state = self.engine.get_house_state(i)
-            house_energy = state['house_energy'] + (5 if state['humidifier_on'] else 0)
+            house_energy = state['house_energy']  # Fix: Do not add +5 for humidifier (match original house display)
             print(f"{self.house_names[i]} (Ideal: {self.engine.ideal_temps[i]}° / {self.engine.ideal_humidity[i]}%):")
             print(f"  Thermostat: {state['thermostat']}°")
             print(f"  House Temp: {state['house_temp']}° | Humidity: {state['humidity']}%")
             print(f"  Comfort: {state['comfort']:.0f}%")
             print(f"  AC: {'On' if state['ac_on'] else 'Off'} | Humidifier: {'On' if state['humidifier_on'] else 'Off'}")
             print(f"  Energy: {house_energy:.1f}")
-        print("------------------\n")
