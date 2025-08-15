@@ -34,6 +34,7 @@ class TkinterUI:
         self.root.bind('<Down>', self.decrease_temp)
         self.root.bind('<KeyRelease-s>', self.start_game)  # Changed to KeyRelease
         self.root.bind('h', self.toggle_humidifier)  # Toggle humidifier with 'H'
+        self.root.bind('i', self.show_info_dialog)  # Show info dialog with 'I'
 
     def create_widgets(self):
         self.top_frame = ttk.Frame(self.root)
@@ -62,20 +63,9 @@ class TkinterUI:
         self.bonus_label.pack()
 
         self.meters_frame = ttk.Frame(self.root)
-        self.meters_frame.pack(padx=10, pady=5)
+        self.meters_frame.pack(padx=10, pady=5, fill=tk.X)
 
-        self.left_pane_meters = ttk.Frame(self.meters_frame)
-        self.left_pane_meters.pack(side=tk.LEFT, fill=tk.Y)
-
-        self.best_score_subframe = ttk.Frame(self.left_pane_meters)
-        self.best_score_subframe.pack(side=tk.TOP)
-        self.best_score_label = ttk.Label(self.best_score_subframe, text=f"All-Time Best: {self.engine.best_score}", font=("Arial", 14))
-        self.best_score_label.pack(side=tk.LEFT, padx=5)
-
-        self.bars_subframe = ttk.Frame(self.left_pane_meters)
-        self.bars_subframe.pack(side=tk.LEFT, fill=tk.X)
-
-        self.energy_frame = ttk.LabelFrame(self.bars_subframe, text="Energy Meter")
+        self.energy_frame = ttk.LabelFrame(self.meters_frame, text="Energy Meter")
         self.energy_frame.pack(side=tk.LEFT, padx=5)
         self.energy_canvas = tk.Canvas(self.energy_frame, width=202, height=20, bg='white', highlightthickness=1, highlightbackground='black')
         self.energy_canvas.pack()
@@ -83,7 +73,7 @@ class TkinterUI:
         self.energy_label = ttk.Label(self.energy_frame, text=f"Energy: {self.engine.energy_use:.1f}/{self.engine.config['max_energy']}")
         self.energy_label.pack()
 
-        self.overall_comfort_frame = ttk.LabelFrame(self.bars_subframe, text="Overall Comfort")
+        self.overall_comfort_frame = ttk.LabelFrame(self.meters_frame, text="Overall Comfort")
         self.overall_comfort_frame.pack(side=tk.LEFT, padx=5)
         self.comfort_canvas = tk.Canvas(self.overall_comfort_frame, width=202, height=20, bg='white', highlightthickness=1, highlightbackground='black')
         self.comfort_canvas.pack()
@@ -92,12 +82,19 @@ class TkinterUI:
         self.comfort_percent_label.pack()
 
         self.score_per_second_frame = ttk.LabelFrame(self.meters_frame, text="Score/Sec")
-        self.score_per_second_frame.pack(side=tk.RIGHT, padx=5)
-        self.score_canvas = tk.Canvas(self.score_per_second_frame, width=20, height=202, bg='white', highlightthickness=1, highlightbackground='black')
+        self.score_per_second_frame.pack(side=tk.LEFT, padx=5)
+        self.score_canvas = tk.Canvas(self.score_per_second_frame, width=202, height=20, bg='white', highlightthickness=1, highlightbackground='black')
         self.score_canvas.pack()
-        self.score_bar = self.score_canvas.create_rectangle(1, 202, 19, 202, fill='blue')
+        self.score_bar = self.score_canvas.create_rectangle(1, 1, 1, 19, fill='blue')
         self.score_per_second_label = ttk.Label(self.score_per_second_frame, text=f"{self.engine.score_per_second:.1f}")
         self.score_per_second_label.pack()
+
+        # Weather animation space (placeholder canvas; can be replaced with video player)
+        self.weather_frame = ttk.Frame(self.root)
+        self.weather_frame.pack(padx=10, pady=10, fill=tk.BOTH, expand=True)
+        self.weather_canvas = tk.Canvas(self.weather_frame, width=400, height=200, bg='lightblue', highlightthickness=0)
+        self.weather_canvas.pack(expand=True)
+        self.weather_text = self.weather_canvas.create_text(200, 100, text="Sunny", font=("Arial", 24), fill="black")
 
         self.houses_frame = ttk.Frame(self.root)
         self.houses_frame.pack(padx=10, pady=10)
@@ -196,6 +193,16 @@ class TkinterUI:
 
         self.update_house_selection()
         ttk.Button(self.root, text="Start Game (S)", command=self.start_game).pack(pady=5)
+
+    def show_info_dialog(self, event=None):
+        popup = tk.Toplevel()
+        popup.title("Information")
+        ttk.Label(popup, text=f"All-Time Best: {self.engine.best_score}").pack(padx=20, pady=20)
+        # Add other info here if needed
+        ok_button = ttk.Button(popup, text="OK", command=popup.destroy)
+        ok_button.pack(pady=10)
+        popup.bind('<Return>', lambda event: popup.destroy())
+        popup.focus_set()
 
     def update_house_selection(self):
         for i, house in enumerate(self.house_controls):
@@ -376,13 +383,32 @@ class TkinterUI:
     def clear_bonus_label(self):
         self.bonus_label.config(text="")
 
+    def update_weather_animation(self):
+        temp = self.engine.outside_temp
+        if temp < 65:
+            state = "Very Cold"
+            color = "blue"
+        elif temp < 70:
+            state = "Cold"
+            color = "lightblue"
+        elif temp < 80:
+            state = "Sunny"
+            color = "yellow"
+        elif temp < 85:
+            state = "Hot"
+            color = "orange"
+        else:
+            state = "Very Hot"
+            color = "red"
+        self.weather_canvas.config(bg=color)
+        self.weather_canvas.itemconfig(self.weather_text, text=state, fill="black" if color in ["yellow", "orange"] else "white")
+
     def update_display(self):
         overall = self.engine.get_overall_state()
         self.outside_temp_canvas.itemconfig(self.outside_temp_text, text=f"{overall['outside_temp']}°F")
         self.outside_temp_canvas.itemconfig(self.outside_temp_rect, fill=self.engine.get_temp_color(overall['outside_temp']))
         self.timer_label.config(text=f"{overall['time_left']} s")
         self.score_label.config(text=f"{overall['total_score']}")
-        self.best_score_label.config(text=f"All-Time Best: {overall['best_score']}")
 
         energy_width = (overall['energy_use'] / self.engine.config['max_energy']) * 200
         if energy_width > 200:
@@ -398,16 +424,18 @@ class TkinterUI:
         self.comfort_canvas.itemconfig(self.comfort_bar, fill=comfort_color)
         self.comfort_percent_label.config(text=f"{overall['avg_comfort']:.0f}/100%")
 
-        score_height = (overall['score_per_second'] / self.engine.config['max_score_per_second']) * 200
-        if score_height > 200:
-            score_height = 200
+        score_width = (overall['score_per_second'] / self.engine.config['max_score_per_second']) * 200
+        if score_width > 200:
+            score_width = 200
         score_color = 'blue' if overall['score_per_second'] >= 0 else 'red'
-        self.score_canvas.coords(self.score_bar, 1, 202, 19, 202 - score_height)
+        self.score_canvas.coords(self.score_bar, 1, 1, score_width, 19)
         self.score_canvas.itemconfig(self.score_bar, fill=score_color)
         self.score_per_second_label.config(text=f"{overall['score_per_second']:.1f}")
 
         for i in range(self.num_houses):
             self.update_house_display(i)
+
+        self.update_weather_animation()
 
     def start_game(self, event=None):
         if self.update_game_id is not None:
