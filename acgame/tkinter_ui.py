@@ -27,7 +27,7 @@ class TkinterUI:
         self.comfort_channel = pygame.mixer.Channel(self.num_houses)
 
         self.house_controls = []
-        self.vlc_instance = vlc.Instance()
+        self.vlc_instance = vlc.Instance('--no-video-title-show')  # Hide title overlay
         self.vlc_player = None
         self.create_widgets()
 
@@ -38,6 +38,7 @@ class TkinterUI:
         self.root.bind('<KeyRelease-s>', self.start_game)  # Changed to KeyRelease
         self.root.bind('h', self.toggle_humidifier)  # Toggle humidifier with 'H'
         self.root.bind('i', self.show_info_dialog)  # Show info dialog with 'I'
+        self.root.bind('<Configure>', self.resize_video)  # Bind resize event
 
     def create_widgets(self):
         self.top_frame = ttk.Frame(self.root)
@@ -95,6 +96,8 @@ class TkinterUI:
         # Weather animation space (frame for VLC embedding)
         self.weather_frame = ttk.Frame(self.root)
         self.weather_frame.pack(padx=10, pady=10, fill=tk.BOTH, expand=True)
+        self.weather_placeholder = ttk.Label(self.weather_frame, text="Loading Video...", font=("Arial", 24))
+        self.weather_placeholder.pack(fill=tk.BOTH, expand=True)
 
         self.houses_frame = ttk.Frame(self.root)
         self.houses_frame.pack(padx=10, pady=10)
@@ -415,18 +418,23 @@ class TkinterUI:
         for i in range(self.num_houses):
             self.update_house_display(i)
 
+    def resize_video(self, event=None):
+        if self.vlc_player:
+            self.vlc_player.video_set_scale(0)  # Auto-scale on resize
+
     def start_game(self, event=None):
         if self.update_game_id is not None:
             self.root.after_cancel(self.update_game_id)
             self.update_game_id = None
         self.engine.start_game()
-        self.root.update_idletasks()  # Force geometry update to ensure size is computed
+        self.weather_placeholder.pack_forget()  # Hide placeholder
+        self.root.update()  # Full update for geometry
         self.vlc_player = self.vlc_instance.media_player_new()
         media = self.vlc_instance.media_new("sunny.mp4")
         self.vlc_player.set_media(media)
-        self.vlc_player.set_hwnd(self.weather_frame.winfo_id())  # Embed in frame (Windows; use .set_xwindow for Linux)
+        self.vlc_player.set_hwnd(self.weather_frame.winfo_id())
         self.vlc_player.video_set_scale(0)  # Auto-scale to fit
-        self.vlc_player.video_set_aspect_ratio("16:9")  # Optional: Force aspect if needed (your video is ~16:9)
+        self.vlc_player.video_set_aspect_ratio("16:9")  # Match video aspect
         self.vlc_player.play()
         self.update_display()
         self.animate_fans()
