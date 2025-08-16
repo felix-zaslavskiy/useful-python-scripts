@@ -29,6 +29,7 @@ class TkinterUI:
         self.house_controls = []
         self.vlc_instance = vlc.Instance('--no-video-title-show')  # Hide title overlay
         self.vlc_player = None
+        self.vlc_event_manager = None
         self.create_widgets()
 
         self.root.bind('<Left>', self.select_previous_house)
@@ -422,6 +423,10 @@ class TkinterUI:
         if self.vlc_player:
             self.vlc_player.video_set_scale(0)  # Auto-scale on resize
 
+    def on_video_end(self, event):
+        self.vlc_player.set_position(0)
+        self.vlc_player.play()
+
     def start_game(self, event=None):
         if self.update_game_id is not None:
             self.root.after_cancel(self.update_game_id)
@@ -436,6 +441,8 @@ class TkinterUI:
         self.vlc_player.video_set_scale(0)  # Auto-scale to fit
         self.vlc_player.video_set_aspect_ratio("16:9")  # Match video aspect
         self.vlc_player.play()
+        self.vlc_event_manager = self.vlc_player.event_manager()
+        self.vlc_event_manager.event_attach(vlc.EventType.MediaPlayerEndReached, self.on_video_end)
         self.update_display()
         self.animate_fans()
         self.root.after(3000, self.update_outside_temp)
