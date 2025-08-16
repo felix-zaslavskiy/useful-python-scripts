@@ -30,6 +30,9 @@ class TkinterUI:
         self.vlc_instance = vlc.Instance('--no-video-title-show --loop')  # Enable loop at instance level
         self.vlc_player = None
         self.vlc_event_manager = None
+        self.style = ttk.Style()
+        self.style.configure('BlackFrame.TFrame', background='black')
+        self.style.configure('BlackLabel.TLabel', background='black', foreground='white')
         self.create_widgets()
 
         self.root.bind('<Left>', self.select_previous_house)
@@ -95,9 +98,9 @@ class TkinterUI:
         self.score_per_second_label.pack()
 
         # Weather animation space (frame for VLC embedding)
-        self.weather_frame = ttk.Frame(self.root, bg='black')
+        self.weather_frame = ttk.Frame(self.root, style='BlackFrame.TFrame')
         self.weather_frame.pack(padx=10, pady=10, fill=tk.BOTH, expand=True)
-        self.weather_placeholder = ttk.Label(self.weather_frame, text="Loading Video...", font=("Arial", 24), foreground='white', background='black')
+        self.weather_placeholder = ttk.Label(self.weather_frame, text="Loading Video...", font=("Arial", 24), style='BlackLabel.TLabel')
         self.weather_placeholder.pack(fill=tk.BOTH, expand=True)
 
         self.houses_frame = ttk.Frame(self.root)
