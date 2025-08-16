@@ -4,6 +4,7 @@ from tkinter import ttk
 import math
 import pygame
 import random
+import vlc  # Added for VLC embedding
 
 class TkinterUI:
     def __init__(self, root, engine):
@@ -26,6 +27,8 @@ class TkinterUI:
         self.comfort_channel = pygame.mixer.Channel(self.num_houses)
 
         self.house_controls = []
+        self.vlc_instance = vlc.Instance()
+        self.vlc_player = None
         self.create_widgets()
 
         self.root.bind('<Left>', self.select_previous_house)
@@ -89,12 +92,9 @@ class TkinterUI:
         self.score_per_second_label = ttk.Label(self.score_per_second_frame, text=f"{self.engine.score_per_second:.1f}")
         self.score_per_second_label.pack()
 
-        # Weather animation space (placeholder canvas; can be replaced with video player)
+        # Weather animation space (frame for VLC embedding)
         self.weather_frame = ttk.Frame(self.root)
         self.weather_frame.pack(padx=10, pady=10, fill=tk.BOTH, expand=True)
-        self.weather_canvas = tk.Canvas(self.weather_frame, width=400, height=200, bg='lightblue', highlightthickness=0)
-        self.weather_canvas.pack(expand=True)
-        self.weather_text = self.weather_canvas.create_text(200, 100, text="Sunny", font=("Arial", 24), fill="black")
 
         self.houses_frame = ttk.Frame(self.root)
         self.houses_frame.pack(padx=10, pady=10)
@@ -383,26 +383,6 @@ class TkinterUI:
     def clear_bonus_label(self):
         self.bonus_label.config(text="")
 
-    def update_weather_animation(self):
-        temp = self.engine.outside_temp
-        if temp < 65:
-            state = "Very Cold"
-            color = "blue"
-        elif temp < 70:
-            state = "Cold"
-            color = "lightblue"
-        elif temp < 80:
-            state = "Sunny"
-            color = "yellow"
-        elif temp < 85:
-            state = "Hot"
-            color = "orange"
-        else:
-            state = "Very Hot"
-            color = "red"
-        self.weather_canvas.config(bg=color)
-        self.weather_canvas.itemconfig(self.weather_text, text=state, fill="black" if color in ["yellow", "orange"] else "white")
-
     def update_display(self):
         overall = self.engine.get_overall_state()
         self.outside_temp_canvas.itemconfig(self.outside_temp_text, text=f"{overall['outside_temp']}°F")
@@ -435,13 +415,19 @@ class TkinterUI:
         for i in range(self.num_houses):
             self.update_house_display(i)
 
-        self.update_weather_animation()
-
     def start_game(self, event=None):
         if self.update_game_id is not None:
             self.root.after_cancel(self.update_game_id)
             self.update_game_id = None
         self.engine.start_game()
+        self.root.update_idletasks()  # Force geometry update to ensure size is computed
+        self.vlc_player = self.vlc_instance.media_player_new()
+        media = self.vlc_instance.media_new("sunny.mp4")
+        self.vlc_player.set_media(media)
+        self.vlc_player.set_hwnd(self.weather_frame.winfo_id())  # Embed in frame (Windows; use .set_xwindow for Linux)
+        self.vlc_player.video_set_scale(0)  # Auto-scale to fit
+        self.vlc_player.video_set_aspect_ratio("16:9")  # Optional: Force aspect if needed (your video is ~16:9)
+        self.vlc_player.play()
         self.update_display()
         self.animate_fans()
         self.root.after(3000, self.update_outside_temp)
@@ -465,6 +451,8 @@ class TkinterUI:
             self.engine.game_over = True
             for channel in self.channels:
                 channel.stop()
+            if self.vlc_player:
+                self.vlc_player.stop()
             self.show_message("Game Over", f"Time's up! Final Score: {self.engine.total_score}" if self.engine.time_left <= 0 else f"Energy exceeded! Final Score: {self.engine.total_score}")
             self.engine.save_best_score()
             self.update_display()
