@@ -27,7 +27,7 @@ class TkinterUI:
         self.comfort_channel = pygame.mixer.Channel(self.num_houses)
 
         self.house_controls = []
-        self.vlc_instance = vlc.Instance('--no-video-title-show')  # Hide title overlay
+        self.vlc_instance = vlc.Instance('--no-video-title-show --loop')  # Enable loop at instance level
         self.vlc_player = None
         self.vlc_event_manager = None
         self.create_widgets()
@@ -95,9 +95,9 @@ class TkinterUI:
         self.score_per_second_label.pack()
 
         # Weather animation space (frame for VLC embedding)
-        self.weather_frame = ttk.Frame(self.root)
+        self.weather_frame = ttk.Frame(self.root, bg='black')
         self.weather_frame.pack(padx=10, pady=10, fill=tk.BOTH, expand=True)
-        self.weather_placeholder = ttk.Label(self.weather_frame, text="Loading Video...", font=("Arial", 24))
+        self.weather_placeholder = ttk.Label(self.weather_frame, text="Loading Video...", font=("Arial", 24), foreground='white', background='black')
         self.weather_placeholder.pack(fill=tk.BOTH, expand=True)
 
         self.houses_frame = ttk.Frame(self.root)
@@ -422,6 +422,7 @@ class TkinterUI:
     def resize_video(self, event=None):
         if self.vlc_player:
             self.vlc_player.video_set_scale(0)  # Auto-scale on resize
+            self.root.after(100, lambda: self.vlc_player.video_set_scale(0))  # Force refresh
 
     def on_video_end(self, event):
         self.vlc_player.set_position(0)
@@ -441,6 +442,7 @@ class TkinterUI:
         self.vlc_player.video_set_scale(0)  # Auto-scale to fit
         self.vlc_player.video_set_aspect_ratio("16:9")  # Match video aspect
         self.vlc_player.play()
+        self.root.after(100, self.resize_video)  # Initial sizing
         self.vlc_event_manager = self.vlc_player.event_manager()
         self.vlc_event_manager.event_attach(vlc.EventType.MediaPlayerEndReached, self.on_video_end)
         self.update_display()
