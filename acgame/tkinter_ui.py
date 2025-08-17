@@ -426,6 +426,8 @@ class TkinterUI:
         if self.vlc_player:
             self.vlc_player.video_set_scale(0)  # Auto-scale on resize
             self.root.after(100, lambda: self.vlc_player.video_set_scale(0))  # Force refresh
+            self.weather_frame.config(width=509, height=203)
+            print(self.weather_frame.winfo_width(), self.weather_frame.winfo_height())
 
     def on_video_end(self, event):
         self.vlc_player.set_position(0)
