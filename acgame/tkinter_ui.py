@@ -27,13 +27,16 @@ class TkinterUI:
         self.comfort_channel = pygame.mixer.Channel(self.num_houses)
 
         self.house_controls = []
-        self.vlc_instance = vlc.Instance('--no-video-title-show --loop')  # Enable loop at instance level
+        self.vlc_instance = vlc.Instance('--no-video-title-show')  # Removed --loop
         self.vlc_player = None
-        self.vlc_event_manager = None
+        self.vlc_list_player = None
         self.style = ttk.Style()
         self.style.configure('BlackFrame.TFrame', background='black')
         self.style.configure('BlackLabel.TLabel', background='black', foreground='white')
         self.create_widgets()
+
+        self.root.update()  # Ensure geometry is calculated
+        print(self.weather_frame.winfo_width(), self.weather_frame.winfo_height())
 
         self.root.bind('<Left>', self.select_previous_house)
         self.root.bind('<Right>', self.select_next_house)
@@ -100,6 +103,7 @@ class TkinterUI:
         # Weather animation space (frame for VLC embedding)
         self.weather_frame = ttk.Frame(self.root, style='BlackFrame.TFrame')
         self.weather_frame.pack(padx=10, pady=10, fill=tk.BOTH, expand=True)
+        self.weather_frame.config(width=509, height=203)
         self.weather_placeholder = ttk.Label(self.weather_frame, text="Loading Video...", font=("Arial", 24), style='BlackLabel.TLabel')
         self.weather_placeholder.pack(fill=tk.BOTH, expand=True)
 
@@ -427,11 +431,6 @@ class TkinterUI:
             self.vlc_player.video_set_scale(0)  # Auto-scale on resize
             self.root.after(100, lambda: self.vlc_player.video_set_scale(0))  # Force refresh
             self.weather_frame.config(width=509, height=203)
-            print(self.weather_frame.winfo_width(), self.weather_frame.winfo_height())
-
-    def on_video_end(self, event):
-        self.vlc_player.set_position(0)
-        self.vlc_player.play()
 
     def start_game(self, event=None):
         if self.update_game_id is not None:
@@ -440,16 +439,31 @@ class TkinterUI:
         self.engine.start_game()
         self.weather_placeholder.pack_forget()  # Hide placeholder
         self.root.update()  # Full update for geometry
-        self.vlc_player = self.vlc_instance.media_player_new()
+
+        # Create media
         media = self.vlc_instance.media_new("sunny.mp4")
-        self.vlc_player.set_media(media)
+
+        # Create media list and add the single media
+        media_list = self.vlc_instance.media_list_new()
+        media_list.add_media(media)
+
+        # Create media list player and set list
+        self.vlc_list_player = self.vlc_instance.media_list_player_new()
+        self.vlc_list_player.set_media_list(media_list)
+
+        # Set loop mode
+        self.vlc_list_player.set_playback_mode(vlc.PlaybackMode.loop)
+
+        # Get the underlying media player for embedding
+        self.vlc_player = self.vlc_list_player.get_media_player()
         self.vlc_player.set_hwnd(self.weather_frame.winfo_id())
         self.vlc_player.video_set_scale(0)  # Auto-scale to fit
         self.vlc_player.video_set_aspect_ratio("16:9")  # Match video aspect
-        self.vlc_player.play()
+
+        # Play via the list player
+        self.vlc_list_player.play()
+
         self.root.after(100, self.resize_video)  # Initial sizing
-        self.vlc_event_manager = self.vlc_player.event_manager()
-        self.vlc_event_manager.event_attach(vlc.EventType.MediaPlayerEndReached, self.on_video_end)
         self.update_display()
         self.animate_fans()
         self.root.after(3000, self.update_outside_temp)
@@ -473,8 +487,8 @@ class TkinterUI:
             self.engine.game_over = True
             for channel in self.channels:
                 channel.stop()
-            if self.vlc_player:
-                self.vlc_player.stop()
+            if self.vlc_list_player:
+                self.vlc_list_player.stop()
             self.show_message("Game Over", f"Time's up! Final Score: {self.engine.total_score}" if self.engine.time_left <= 0 else f"Energy exceeded! Final Score: {self.engine.total_score}")
             self.engine.save_best_score()
             self.update_display()
