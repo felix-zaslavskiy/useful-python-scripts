@@ -167,10 +167,12 @@
                     var drawPos = component.pos.clone().add(
                         component.defn().sizeHalf
                     );
+                    displayHelper.graphics.textAlign = "center";
                     displayHelper.graphics.fillText(
                         (component.state === 1 ? "ON" : "OFF"),
                         drawPos.x, drawPos.y
                     );
+                    displayHelper.graphics.textAlign = "left";
                 },
                 function(layout, component) {
                     component.lead("Out").signalLevel = component.state;
@@ -189,10 +191,14 @@
                     var wire = component.lead("In");
                     var signalLevel = wire.signalLevel;
                     var text = (signalLevel === 1 ? "ON" : "OFF");
+                    displayHelper.graphics.textAlign = "center";
+                    displayHelper.graphics.fillStyle = (signalLevel === 1 ? "Green" : "Red");
                     displayHelper.graphics.fillText(
                         text,
                         drawPos.x, drawPos.y
                     );
+                    displayHelper.graphics.fillStyle = DisplayHelper.ColorFore;
+                    displayHelper.graphics.textAlign = "left";
                 },
                 function(layout, component) {
                     // do nothing
@@ -282,9 +288,14 @@
             var leadDefn = leadDefns[i];
             this.drawLead(leadDefn, pos);
         }
-        var name = defn.name + ":" + component.name;
+        var label = defn.name.startsWith("Gate") ? defn.name.substring(4) : defn.name;
+        if (defn.name === "Probe") {
+            label = "Light";
+        } else if (defn.name === "Switch") {
+            label = "";
+        }
         this.graphics.fillText(
-            name,
+            label,
             pos.x, pos.y - 10
         );
         if (defn.draw != null) {
@@ -300,10 +311,11 @@
             drawPos.x, drawPos.y,
             size.x, size.y
         );
-        this.graphics.fillText(
-            leadDefn.name,
-            drawPos.x, drawPos.y + size.y
-        );
+        // Comment out to hide lead names for simplicity
+        // this.graphics.fillText(
+        //     leadDefn.name,
+        //     drawPos.x, drawPos.y + size.y
+        // );
     };
     DisplayHelper.prototype.drawLayout = function(layout) {
         this.clear();
@@ -399,7 +411,7 @@
                     clickPos.y >= pos.y && clickPos.y <= pos.y + size.y) {
                     component.state = 1 - component.state;
                     component.lead("Out").signalLevel = component.state;
-                    Globals.Instance.displayHelper.drawLayout(layout);
+                    Globals.Instance.universe.update();
                     return;
                 }
             }
