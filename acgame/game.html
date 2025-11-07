@@ -329,6 +329,7 @@
     };
     DisplayHelper.prototype.drawLayout = function(layout) {
         this.clear();
+        this.graphics.lineWidth = 2;
         var components = layout.components;
         for (var i = 0; i < components.length; i++) {
             var component = components[i];
