@@ -201,18 +201,31 @@
                     new ComponentLeadDefn("In", new Coords(-20, 5)),
                 ],
                 function(displayHelper, component) {
-                    var drawPos = component.defn().sizeHalf.clone();
-                    var wire = component.lead("In");
-                    var signalLevel = wire.signalLevel;
-                    var text = (signalLevel === 1 ? "ON" : "OFF");
-                    displayHelper.graphics.textAlign = "center";
-                    displayHelper.graphics.fillStyle = (signalLevel === 1 ? "Green" : "Red");
-                    displayHelper.graphics.fillText(
-                        text,
-                        drawPos.x + component.pos.x, drawPos.y + component.pos.y
-                    );
-                    displayHelper.graphics.fillStyle = DisplayHelper.ColorFore;
-                    displayHelper.graphics.textAlign = "left";
+                    var center = component.pos.clone().add(component.defn().sizeHalf);
+                    var radius = 8;
+                    var signalLevel = component.lead("In").signalLevel;
+                    var prevLineWidth = displayHelper.graphics.lineWidth;
+                    var prevFillStyle = displayHelper.graphics.fillStyle;
+                    var prevStrokeStyle = displayHelper.graphics.strokeStyle;
+
+                    displayHelper.graphics.beginPath();
+                    displayHelper.graphics.arc(center.x, center.y, radius, 0, 2 * Math.PI);
+                    displayHelper.graphics.fillStyle = (signalLevel === 1 ? "Yellow" : "White");
+                    displayHelper.graphics.fill();
+                    displayHelper.graphics.strokeStyle = "Black";
+                    displayHelper.graphics.lineWidth = 1;
+                    displayHelper.graphics.stroke();
+
+                    // Filament zig-zag
+                    displayHelper.graphics.beginPath();
+                    displayHelper.graphics.moveTo(center.x - 4, center.y - 4);
+                    displayHelper.graphics.lineTo(center.x, center.y + 4);
+                    displayHelper.graphics.lineTo(center.x + 4, center.y - 4);
+                    displayHelper.graphics.stroke();
+
+                    displayHelper.graphics.lineWidth = prevLineWidth;
+                    displayHelper.graphics.fillStyle = prevFillStyle;
+                    displayHelper.graphics.strokeStyle = prevStrokeStyle;
                 },
                 function(layout, component) {
                     // do nothing
@@ -305,7 +318,7 @@
         var label = defn.name.startsWith("Gate") ? defn.name.substring(4) : "";
         if (defn.name === "Probe") {
             label = component.name.replace("Probe", "").replace("Light", "Light");
-            if (label === "") label = "Light";
+            if (component.name === "Light") label = "";
         } else if (defn.name === "Switch") {
             label = component.name.replace("Switch", "");
         }
