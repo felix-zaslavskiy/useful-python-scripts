@@ -172,8 +172,7 @@
                     var inA = component.lead("InA");
                     var inB = component.lead("InB");
                     var out = component.lead("Out");
-                    var signalLevelOut = (inA.signalLevel === 0 && inB.signalLevel === 0 ? 1 : 0);
-                    out.signalLevel = signalLevelOut;
+                    out.signalLevel = (inA.signalLevel === 0 && inB.signalLevel === 0 ? 1 : 0);
                 }
             ),
             new ComponentDefn(
@@ -183,9 +182,7 @@
                     new ComponentLeadDefn("Out", new Coords(30, 5)),
                 ],
                 function(displayHelper, component) {
-                    var drawPos = component.defn().sizeHalf.clone().add(
-                        new Coords(-5, 0) // slight left shift if needed, but centered
-                    );
+                    var drawPos = component.defn().sizeHalf.clone();
                     displayHelper.graphics.textAlign = "center";
                     displayHelper.graphics.fillText(
                         (component.state === 1 ? "ON" : "OFF"),
@@ -305,14 +302,12 @@
             var leadDefn = leadDefns[i];
             this.drawLead(leadDefn, pos);
         }
-        var label;
-        if (defn.name.startsWith("Gate")) {
-            label = defn.name.substring(4);
-        } else if (defn.name === "Switch" || defn.name === "Probe") {
-            label = component.name.replace("Switch", "").replace("Probe", "").replace("Light", "Light");
-            if (label === "Light" || label === "") label = "Light";
-        } else {
-            label = defn.name;
+        var label = defn.name.startsWith("Gate") ? defn.name.substring(4) : "";
+        if (defn.name === "Probe") {
+            label = component.name.replace("Probe", "").replace("Light", "Light");
+            if (label === "") label = "Light";
+        } else if (defn.name === "Switch") {
+            label = component.name.replace("Switch", "");
         }
         this.graphics.fillText(
             label,
@@ -331,10 +326,6 @@
             drawPos.x, drawPos.y,
             size.x, size.y
         );
-        // this.graphics.fillText(
-        //     leadDefn.name,
-        //     drawPos.x, drawPos.y + size.y
-        // );
     };
     DisplayHelper.prototype.drawLayout = function(layout) {
         this.clear();
@@ -461,7 +452,7 @@
         }
     };
     Layout.prototype.update = function() {
-        for (var pass = 0; pass < 5; pass++) {
+        for (var pass = 0; pass < 5; pass++) { // Multiple passes for feedback stabilization
             for (var i = 0; i < this.components.length; i++) {
                 var component = this.components[i];
                 component.update(this);
@@ -621,16 +612,16 @@
             "SRFlipFlop": new Layout(
                 "SRFlipFlop",
                 [
-                    new Component("SwitchS", "Switch", new Coords(50, 100)),
-                    new Component("SwitchR", "Switch", new Coords(50, 200)),
+                    new Component("SwitchR", "Switch", new Coords(50, 100)),
+                    new Component("SwitchS", "Switch", new Coords(50, 200)),
                     new Component("Nor1", "GateNor", new Coords(200, 100)),
                     new Component("Nor2", "GateNor", new Coords(200, 200)),
                     new Component("ProbeQ", "Probe", new Coords(350, 100)),
                     new Component("ProbeQbar", "Probe", new Coords(350, 200)),
                 ],
                 [
-                    new Wire("WireS", null, [new Connection("SwitchS", "Out"), new Connection("Nor2", "InA")]),
                     new Wire("WireR", null, [new Connection("SwitchR", "Out"), new Connection("Nor1", "InA")]),
+                    new Wire("WireS", null, [new Connection("SwitchS", "Out"), new Connection("Nor2", "InA")]),
                     new Wire("WireQ", new Coords(240, 120), [new Connection("Nor1", "Out"), new Connection("ProbeQ", "In"), new Connection("Nor2", "InB")]),
                     new Wire("WireQbar", new Coords(240, 220), [new Connection("Nor2", "Out"), new Connection("ProbeQbar", "In"), new Connection("Nor1", "InB")]),
                 ]
