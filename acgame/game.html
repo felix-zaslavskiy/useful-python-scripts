@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple Circuit Simulator for Kids</title>
+</head>
+<body>
+<div>
+    <select id="selectCircuit">
+        <option value="AND">AND Gate</option>
+        <option value="OR">OR Gate</option>
+        <option value="NOT">NOT Gate</option>
+        <option value="XOR">XOR Gate</option>
+        <option value="NAND">NAND Gate</option>
+        <option value="Series">Series (NOT then AND)</option>
+        <option value="Parallel">Parallel (Two ANDs to OR)</option>
+    </select>
+    <button id="buttonRun">Run</button>
+</div>
+<div id="divMain"></div>
+
+<script type="text/javascript">
+    // extensions
+    function ArrayExtensions() {}
+    Array.prototype.addLookups = function(keyName) {
+        for (var i = 0; i < this.length; i++) {
+            var item = this[i];
+            var keyValue = item[keyName];
+            this[keyValue] = item;
+        }
+        return this;
+    };
+
+    // classes
+    function Component(name, defnName, pos) {
+        this.name = name;
+        this.defnName = defnName;
+        this.pos = pos;
+        if (this.defnName === "Switch") {
+            this.state = 0;
+        }
+    }
+    Component.prototype.lead = function(leadName) {
+        var returnValue;
+        var connection = this.connections[leadName];
+        if (connection != null) {
+            returnValue = connection.wire();
+        } else {
+            returnValue = new Wire();
+        }
+        return returnValue;
+    };
+    Component.prototype.defn = function() {
+        return Globals.Instance.universe.componentDefns[this.defnName];
+    };
+    Component.prototype.update = function(layout) {
+        this.defn().update(layout, this);
+    };
+
+    function ComponentDefn(name, size, leadDefns, draw, update) {
+        this.name = name;
+        this.size = size;
+        this.leadDefns = leadDefns;
+        this.draw = draw;
+        this.update = update;
+        this.sizeHalf = this.size.clone().divideScalar(2);
+        this.leadDefns.addLookups("name");
+    }
+    ComponentDefn.static = function() {
+        ComponentDefn.Instances = new ComponentDefn_Instances();
+    };
+
+    function ComponentDefn_Instances() {
+        this._All = [
+            new ComponentDefn(
+                "GateAnd",
+                new Coords(30, 40),
+                [
+                    new ComponentLeadDefn("InA", new Coords(-20, 5)),
+                    new ComponentLeadDefn("InB", new Coords(-20, 25)),
+                    new ComponentLeadDefn("Out", new Coords(30, 15)),
+                ],
+                null,
+                function(layout, component) {
+                    var inA = component.lead("InA");
+                    var inB = component.lead("InB");
+                    var out = component.lead("Out");
+                    var signalLevelOut = 0;
+                    if (inA.signalLevel === 1 && inB.signalLevel === 1) {
+                        signalLevelOut = 1;
+                    }
+                    out.signalLevel = signalLevelOut;
+                }
+            ),
+            new ComponentDefn(
+                "GateOr",
+                new Coords(30, 40),
+                [
+                    new ComponentLeadDefn("InA", new Coords(-20, 5)),
+                    new ComponentLeadDefn("InB", new Coords(-20, 25)),
+                    new ComponentLeadDefn("Out", new Coords(30, 15)),
+                ],
+                null,
+                function(layout, component) {
+                    var inA = component.lead("InA");
+                    var inB = component.lead("InB");
+                    var out = component.lead("Out");
+                    var signalLevelOut = 0;
+                    if (inA.signalLevel === 1 || inB.signalLevel === 1) {
+                        signalLevelOut = 1;
+                    }
+                    out.signalLevel = signalLevelOut;
+                }
+            ),
+            new ComponentDefn(
+                "GateNot",
+                new Coords(30, 20),
+                [
+                    new ComponentLeadDefn("In", new Coords(-20, 5)),
+                    new ComponentLeadDefn("Out", new Coords(30, 5)),
+                ],
+                null,
+                function(layout, component) {
+                    var inVal = component.lead("In");
+                    var out = component.lead("Out");
+                    out.signalLevel = (inVal.signalLevel === 1 ? 0 : 1);
+                }
+            ),
+            new ComponentDefn(
+                "GateXor",
+                new Coords(30, 40),
+                [
+                    new ComponentLeadDefn("InA", new Coords(-20, 5)),
+                    new ComponentLeadDefn("InB", new Coords(-20, 25)),
+                    new ComponentLeadDefn("Out", new Coords(30, 15)),
+                ],
+                null,
+                function(layout, component) {
+                    var inA = component.lead("InA");
+                    var inB = component.lead("InB");
+                    var out = component.lead("Out");
+                    out.signalLevel = (inA.signalLevel !== inB.signalLevel ? 1 : 0);
+                }
+            ),
+            new ComponentDefn(
+                "GateNand",
+                new Coords(30, 40),
+                [
+                    new ComponentLeadDefn("InA", new Coords(-20, 5)),
+                    new ComponentLeadDefn("InB", new Coords(-20, 25)),
+                    new ComponentLeadDefn("Out", new Coords(30, 15)),
+                ],
+                null,
+                function(layout, component) {
+                    var inA = component.lead("InA");
+                    var inB = component.lead("InB");
+                    var out = component.lead("Out");
+                    out.signalLevel = (inA.signalLevel === 1 && inB.signalLevel === 1 ? 0 : 1);
+                }
+            ),
+            new ComponentDefn(
+                "Switch",
+                new Coords(30, 20),
+                [
+                    new ComponentLeadDefn("Out", new Coords(30, 5)),
+                ],
+                function(displayHelper, component) {
+                    var drawPos = component.pos.clone().add(
+                        component.defn().sizeHalf
+                    );
+                    displayHelper.graphics.fillText(
+                        (component.state === 1 ? "ON" : "OFF"),
+                        drawPos.x, drawPos.y
+                    );
+                },
+                function(layout, component) {
+                    component.lead("Out").signalLevel = component.state;
+                }
+            ),
+            new ComponentDefn(
+                "Probe",
+                new Coords(30, 20),
+                [
+                    new ComponentLeadDefn("In", new Coords(-20, 5)),
+                ],
+                function(displayHelper, component) {
+                    var drawPos = component.pos.clone().add(
+                        component.defn().sizeHalf
+                    );
+                    var wire = component.lead("In");
+                    var signalLevel = wire.signalLevel;
+                    var text = (signalLevel === 1 ? "ON" : "OFF");
+                    displayHelper.graphics.fillText(
+                        text,
+                        drawPos.x, drawPos.y
+                    );
+                },
+                function(layout, component) {
+                    // do nothing
+                }
+            ),
+        ].addLookups("name");
+    }
+
+    function ComponentLeadDefn(name, posWithinComponent) {
+        this.name = name;
+        this.posWithinComponent = posWithinComponent;
+    }
+    ComponentLeadDefn.static = function() {
+        ComponentLeadDefn.SizeStandard = new Coords(20, 10);
+        ComponentLeadDefn.SizeStandardHalf = new Coords(10, 5);
+    };
+
+    function Connection(componentName, leadName) {
+        this.componentName = componentName;
+        this.leadName = leadName;
+    }
+    Connection.prototype.component = function() {
+        return Globals.Instance.universe.layout.components[this.componentName];
+    };
+    Connection.prototype.pos = function() {
+        var component = this.component();
+        var componentDefn = component.defn();
+        var leadDefn = componentDefn.leadDefns[this.leadName];
+        var leadOffset = leadDefn.posWithinComponent;
+        var leadSizeHalf = ComponentLeadDefn.SizeStandardHalf;
+        var returnValue = component.pos.clone().add(
+            leadOffset
+        ).add(
+            leadSizeHalf
+        );
+        return returnValue;
+    };
+    Connection.prototype.wire = function() {
+        return Globals.Instance.universe.layout.wires[this.wireName];
+    };
+
+    function Coords(x, y) {
+        this.x = x;
+        this.y = y;
+    }
+    Coords.prototype.add = function(other) {
+        this.x += other.x;
+        this.y += other.y;
+        return this;
+    };
+    Coords.prototype.clone = function() {
+        return new Coords(this.x, this.y);
+    };
+    Coords.prototype.divideScalar = function(scalar) {
+        this.x /= scalar;
+        this.y /= scalar;
+        return this;
+    };
+
+    function DisplayHelper() {}
+    DisplayHelper.ColorBack = "White";
+    DisplayHelper.ColorFore = "Black";
+    DisplayHelper.prototype.clear = function() {
+        this.graphics.fillStyle = DisplayHelper.ColorBack;
+        this.graphics.fillRect(
+            0, 0,
+            this.viewSizeInPixels.x,
+            this.viewSizeInPixels.y
+        );
+        this.graphics.strokeStyle = DisplayHelper.ColorFore;
+        this.graphics.strokeRect(
+            0, 0,
+            this.viewSizeInPixels.x,
+            this.viewSizeInPixels.y
+        );
+        this.graphics.fillStyle = DisplayHelper.ColorFore;
+    };
+    DisplayHelper.prototype.drawComponent = function(component) {
+        var defn = component.defn();
+        var pos = component.pos;
+        var size = defn.size;
+        this.graphics.strokeRect(
+            pos.x, pos.y, size.x, size.y
+        );
+        var leadDefns = defn.leadDefns;
+        for (var i = 0; i < leadDefns.length; i++) {
+            var leadDefn = leadDefns[i];
+            this.drawLead(leadDefn, pos);
+        }
+        var name = defn.name + ":" + component.name;
+        this.graphics.fillText(
+            name,
+            pos.x, pos.y - 10
+        );
+        if (defn.draw != null) {
+            defn.draw(this, component);
+        }
+    };
+    DisplayHelper.prototype.drawLead = function(leadDefn, componentPos) {
+        var drawPos = componentPos.clone().add(
+            leadDefn.posWithinComponent
+        );
+        var size = ComponentLeadDefn.SizeStandard;
+        this.graphics.strokeRect(
+            drawPos.x, drawPos.y,
+            size.x, size.y
+        );
+        this.graphics.fillText(
+            leadDefn.name,
+            drawPos.x, drawPos.y + size.y
+        );
+    };
+    DisplayHelper.prototype.drawLayout = function(layout) {
+        this.clear();
+        var components = layout.components;
+        for (var i = 0; i < components.length; i++) {
+            var component = components[i];
+            this.drawComponent(component);
+        }
+        var wires = layout.wires;
+        for (var i = 0; i < wires.length; i++) {
+            var wire = wires[i];
+            this.drawWire(wire);
+        }
+    };
+    DisplayHelper.prototype.drawLine = function(startPos, endPos) {
+        this.graphics.beginPath();
+        this.graphics.moveTo(startPos.x, startPos.y);
+        this.graphics.lineTo(endPos.x, endPos.y);
+        this.graphics.stroke();
+    };
+    DisplayHelper.prototype.drawWire = function(wire) {
+        var connections = wire.connections;
+        this.graphics.strokeStyle = (wire.signalLevel === 1 ? "Green" : "Red");
+        this.graphics.lineWidth = (wire.signalLevel === 1 ? 5 : 2);
+        if (connections.length === 2) {
+            var pos0 = connections[0].pos();
+            var pos1 = connections[1].pos();
+            this.drawLine(pos0, pos1);
+        } else {
+            var wirePos = wire.pos;
+            for (var i = 0; i < connections.length; i++) {
+                var connection = connections[i];
+                var connectionPos = connection.pos();
+                this.drawLine(wirePos, connectionPos);
+            }
+        }
+    };
+    DisplayHelper.prototype.initialize = function(viewSizeInPixels) {
+        this.viewSizeInPixels = viewSizeInPixels;
+        var canvas = document.createElement("canvas");
+        canvas.width = this.viewSizeInPixels.x;
+        canvas.height = this.viewSizeInPixels.y;
+        var divMain = document.getElementById("divMain");
+        divMain.appendChild(canvas);
+        this.canvas = canvas;
+        this.graphics = canvas.getContext("2d");
+        this.graphics.font = "12px sans-serif";
+        this.graphics.textAlign = "left";
+        this.graphics.textBaseline = "middle";
+        this.graphics.lineWidth = 2;
+    };
+
+    function Globals() {}
+    Globals.Instance = new Globals();
+    Globals.prototype.initialize = function(viewSizeInPixels, universe) {
+        this.universe = universe;
+        this.universe.initialize();
+        this.displayHelper = new DisplayHelper();
+        this.displayHelper.initialize(viewSizeInPixels);
+        this.inputHelper = new InputHelper();
+        this.inputHelper.initialize();
+        this.universe.update();
+    };
+
+    function InputHelper() {}
+    InputHelper.prototype.initialize = function() {
+        Globals.Instance.displayHelper.canvas.onmousedown = this.handleEventMouseDown.bind(this);
+        document.getElementById("buttonRun").onclick = function() {
+            Globals.Instance.universe.update();
+        };
+        document.getElementById("selectCircuit").onchange = function() {
+            var circuitName = this.value;
+            Globals.Instance.universe.layout = DemoData.layouts()[circuitName];
+            Globals.Instance.universe.layout.initialize();
+            Globals.Instance.universe.update();
+        };
+    };
+    InputHelper.prototype.handleEventMouseDown = function(event) {
+        var rect = Globals.Instance.displayHelper.canvas.getBoundingClientRect();
+        var x = event.clientX - rect.left;
+        var y = event.clientY - rect.top;
+        var clickPos = new Coords(x, y);
+        var universe = Globals.Instance.universe;
+        var layout = universe.layout;
+        var components = layout.components;
+        for (var i = 0; i < components.length; i++) {
+            var component = components[i];
+            if (component.defnName === "Switch") {
+                var defn = component.defn();
+                var pos = component.pos;
+                var size = defn.size;
+                if (clickPos.x >= pos.x && clickPos.x <= pos.x + size.x &&
+                    clickPos.y >= pos.y && clickPos.y <= pos.y + size.y) {
+                    component.state = 1 - component.state;
+                    component.lead("Out").signalLevel = component.state;
+                    Globals.Instance.displayHelper.drawLayout(layout);
+                    return;
+                }
+            }
+        }
+    };
+
+    function Layout(name, components, wires) {
+        this.name = name;
+        this.components = components;
+        this.wires = wires;
+    }
+    Layout.prototype.initialize = function() {
+        this.components.addLookups("name");
+        this.wires.addLookups("name");
+        for (var i = 0; i < this.components.length; i++) {
+            var component = this.components[i];
+            component.connections = {};
+        }
+        for (var i = 0; i < this.wires.length; i++) {
+            var wire = this.wires[i];
+            wire.initialize();
+            var connections = wire.connections;
+            for (var c = 0; c < connections.length; c++) {
+                var connection = connections[c];
+                var connectionComponent = connection.component();
+                connectionComponent.connections[connection.leadName] = connection;
+            }
+        }
+    };
+    Layout.prototype.update = function() {
+        for (var i = 0; i < this.components.length; i++) {
+            var component = this.components[i];
+            component.update(this);
+        }
+    };
+
+    function Universe(name, layout) {
+        this.name = name;
+        this.layout = layout;
+    }
+    Universe.prototype.initialize = function() {
+        this.layout.initialize();
+    };
+    Universe.prototype.update = function() {
+        this.layout.update();
+        Globals.Instance.displayHelper.drawLayout(this.layout);
+    };
+
+    function Wire(name, pos, connections) {
+        this.name = name;
+        this.pos = pos;
+        this.connections = connections;
+        this.signalLevel = 0;
+    }
+    Wire.prototype.initialize = function() {
+        for (var c = 0; c < this.connections.length; c++) {
+            this.connections[c].wireName = this.name;
+        }
+    };
+
+    // Demo data
+    function DemoData() {}
+    DemoData.layouts = function() {
+        return {
+            "AND": new Layout(
+                "AND",
+                [
+                    new Component("SwitchA", "Switch", new Coords(50, 100)),
+                    new Component("SwitchB", "Switch", new Coords(50, 200)),
+                    new Component("And1", "GateAnd", new Coords(200, 150)),
+                    new Component("Light", "Probe", new Coords(350, 150)),
+                ],
+                [
+                    new Wire("WireA", new Coords(125, 100), [new Connection("SwitchA", "Out"), new Connection("And1", "InA")]),
+                    new Wire("WireB", new Coords(125, 200), [new Connection("SwitchB", "Out"), new Connection("And1", "InB")]),
+                    new Wire("WireOut", new Coords(275, 150), [new Connection("And1", "Out"), new Connection("Light", "In")]),
+                ]
+            ),
+            "OR": new Layout(
+                "OR",
+                [
+                    new Component("SwitchA", "Switch", new Coords(50, 100)),
+                    new Component("SwitchB", "Switch", new Coords(50, 200)),
+                    new Component("Or1", "GateOr", new Coords(200, 150)),
+                    new Component("Light", "Probe", new Coords(350, 150)),
+                ],
+                [
+                    new Wire("WireA", new Coords(125, 100), [new Connection("SwitchA", "Out"), new Connection("Or1", "InA")]),
+                    new Wire("WireB", new Coords(125, 200), [new Connection("SwitchB", "Out"), new Connection("Or1", "InB")]),
+                    new Wire("WireOut", new Coords(275, 150), [new Connection("Or1", "Out"), new Connection("Light", "In")]),
+                ]
+            ),
+            "NOT": new Layout(
+                "NOT",
+                [
+                    new Component("SwitchA", "Switch", new Coords(50, 150)),
+                    new Component("Not1", "GateNot", new Coords(200, 150)),
+                    new Component("Light", "Probe", new Coords(350, 150)),
+                ],
+                [
+                    new Wire("WireA", new Coords(125, 150), [new Connection("SwitchA", "Out"), new Connection("Not1", "In")]),
+                    new Wire("WireOut", new Coords(275, 150), [new Connection("Not1", "Out"), new Connection("Light", "In")]),
+                ]
+            ),
+            "XOR": new Layout(
+                "XOR",
+                [
+                    new Component("SwitchA", "Switch", new Coords(50, 100)),
+                    new Component("SwitchB", "Switch", new Coords(50, 200)),
+                    new Component("Xor1", "GateXor", new Coords(200, 150)),
+                    new Component("Light", "Probe", new Coords(350, 150)),
+                ],
+                [
+                    new Wire("WireA", new Coords(125, 100), [new Connection("SwitchA", "Out"), new Connection("Xor1", "InA")]),
+                    new Wire("WireB", new Coords(125, 200), [new Connection("SwitchB", "Out"), new Connection("Xor1", "InB")]),
+                    new Wire("WireOut", new Coords(275, 150), [new Connection("Xor1", "Out"), new Connection("Light", "In")]),
+                ]
+            ),
+            "NAND": new Layout(
+                "NAND",
+                [
+                    new Component("SwitchA", "Switch", new Coords(50, 100)),
+                    new Component("SwitchB", "Switch", new Coords(50, 200)),
+                    new Component("Nand1", "GateNand", new Coords(200, 150)),
+                    new Component("Light", "Probe", new Coords(350, 150)),
+                ],
+                [
+                    new Wire("WireA", new Coords(125, 100), [new Connection("SwitchA", "Out"), new Connection("Nand1", "InA")]),
+                    new Wire("WireB", new Coords(125, 200), [new Connection("SwitchB", "Out"), new Connection("Nand1", "InB")]),
+                    new Wire("WireOut", new Coords(275, 150), [new Connection("Nand1", "Out"), new Connection("Light", "In")]),
+                ]
+            ),
+            "Series": new Layout(
+                "Series",
+                [
+                    new Component("SwitchA", "Switch", new Coords(50, 100)),
+                    new Component("SwitchB", "Switch", new Coords(50, 200)),
+                    new Component("Not1", "GateNot", new Coords(200, 100)),
+                    new Component("And1", "GateAnd", new Coords(350, 150)),
+                    new Component("Light", "Probe", new Coords(500, 150)),
+                ],
+                [
+                    new Wire("WireA", new Coords(125, 100), [new Connection("SwitchA", "Out"), new Connection("Not1", "In")]),
+                    new Wire("WireB", new Coords(125, 200), [new Connection("SwitchB", "Out"), new Connection("And1", "InB")]),
+                    new Wire("WireNotOut", new Coords(275, 100), [new Connection("Not1", "Out"), new Connection("And1", "InA")]),
+                    new Wire("WireOut", new Coords(425, 150), [new Connection("And1", "Out"), new Connection("Light", "In")]),
+                ]
+            ),
+            "Parallel": new Layout(
+                "Parallel",
+                [
+                    new Component("SwitchA", "Switch", new Coords(50, 50)),
+                    new Component("SwitchB", "Switch", new Coords(50, 100)),
+                    new Component("SwitchC", "Switch", new Coords(50, 200)),
+                    new Component("SwitchD", "Switch", new Coords(50, 250)),
+                    new Component("And1", "GateAnd", new Coords(200, 75)),
+                    new Component("And2", "GateAnd", new Coords(200, 225)),
+                    new Component("Or1", "GateOr", new Coords(350, 150)),
+                    new Component("Light", "Probe", new Coords(500, 150)),
+                ],
+                [
+                    new Wire("WireA", new Coords(125, 50), [new Connection("SwitchA", "Out"), new Connection("And1", "InA")]),
+                    new Wire("WireB", new Coords(125, 100), [new Connection("SwitchB", "Out"), new Connection("And1", "InB")]),
+                    new Wire("WireC", new Coords(125, 200), [new Connection("SwitchC", "Out"), new Connection("And2", "InA")]),
+                    new Wire("WireD", new Coords(125, 250), [new Connection("SwitchD", "Out"), new Connection("And2", "InB")]),
+                    new Wire("WireAnd1Out", new Coords(275, 75), [new Connection("And1", "Out"), new Connection("Or1", "InA")]),
+                    new Wire("WireAnd2Out", new Coords(275, 225), [new Connection("And2", "Out"), new Connection("Or1", "InB")]),
+                    new Wire("WireOut", new Coords(425, 150), [new Connection("Or1", "Out"), new Connection("Light", "In")]),
+                ]
+            )
+        };
+    };
+
+    // main
+    function main() {
+        ComponentDefn.static();
+        ComponentLeadDefn.static();
+        var layouts = DemoData.layouts();
+        var universe = new Universe("Demo", layouts["AND"]);
+        Globals.Instance.initialize(
+            new Coords(600, 400), // viewSizeInPixels
+            universe
+        );
+    }
+
+    main();
+</script>
+</body>
+</html>
