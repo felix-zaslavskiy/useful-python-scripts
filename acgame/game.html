@@ -11,8 +11,10 @@
         <option value="NOT">NOT Gate</option>
         <option value="XOR">XOR Gate</option>
         <option value="NAND">NAND Gate</option>
+        <option value="NOR">NOR Gate</option>
         <option value="Series">Series (NOT then AND)</option>
         <option value="Parallel">Parallel (Two ANDs to OR)</option>
+        <option value="SRFlipFlop">SR Flip-Flop</option>
     </select>
     <button id="buttonRun">Run</button>
 </div>
@@ -158,19 +160,36 @@
                 }
             ),
             new ComponentDefn(
+                "GateNor",
+                new Coords(30, 40),
+                [
+                    new ComponentLeadDefn("InA", new Coords(-20, 5)),
+                    new ComponentLeadDefn("InB", new Coords(-20, 25)),
+                    new ComponentLeadDefn("Out", new Coords(30, 15)),
+                ],
+                null,
+                function(layout, component) {
+                    var inA = component.lead("InA");
+                    var inB = component.lead("InB");
+                    var out = component.lead("Out");
+                    var signalLevelOut = (inA.signalLevel === 0 && inB.signalLevel === 0 ? 1 : 0);
+                    out.signalLevel = signalLevelOut;
+                }
+            ),
+            new ComponentDefn(
                 "Switch",
                 new Coords(30, 20),
                 [
                     new ComponentLeadDefn("Out", new Coords(30, 5)),
                 ],
                 function(displayHelper, component) {
-                    var drawPos = component.pos.clone().add(
-                        component.defn().sizeHalf
+                    var drawPos = component.defn().sizeHalf.clone().add(
+                        new Coords(-5, 0) // slight left shift if needed, but centered
                     );
                     displayHelper.graphics.textAlign = "center";
                     displayHelper.graphics.fillText(
                         (component.state === 1 ? "ON" : "OFF"),
-                        drawPos.x, drawPos.y
+                        drawPos.x + component.pos.x, drawPos.y + component.pos.y
                     );
                     displayHelper.graphics.textAlign = "left";
                 },
@@ -185,9 +204,7 @@
                     new ComponentLeadDefn("In", new Coords(-20, 5)),
                 ],
                 function(displayHelper, component) {
-                    var drawPos = component.pos.clone().add(
-                        component.defn().sizeHalf
-                    );
+                    var drawPos = component.defn().sizeHalf.clone();
                     var wire = component.lead("In");
                     var signalLevel = wire.signalLevel;
                     var text = (signalLevel === 1 ? "ON" : "OFF");
@@ -195,7 +212,7 @@
                     displayHelper.graphics.fillStyle = (signalLevel === 1 ? "Green" : "Red");
                     displayHelper.graphics.fillText(
                         text,
-                        drawPos.x, drawPos.y
+                        drawPos.x + component.pos.x, drawPos.y + component.pos.y
                     );
                     displayHelper.graphics.fillStyle = DisplayHelper.ColorFore;
                     displayHelper.graphics.textAlign = "left";
@@ -288,11 +305,14 @@
             var leadDefn = leadDefns[i];
             this.drawLead(leadDefn, pos);
         }
-        var label = defn.name.startsWith("Gate") ? defn.name.substring(4) : defn.name;
-        if (defn.name === "Probe") {
-            label = "Light";
-        } else if (defn.name === "Switch") {
-            label = "";
+        var label;
+        if (defn.name.startsWith("Gate")) {
+            label = defn.name.substring(4);
+        } else if (defn.name === "Switch" || defn.name === "Probe") {
+            label = component.name.replace("Switch", "").replace("Probe", "").replace("Light", "Light");
+            if (label === "Light" || label === "") label = "Light";
+        } else {
+            label = defn.name;
         }
         this.graphics.fillText(
             label,
@@ -311,7 +331,6 @@
             drawPos.x, drawPos.y,
             size.x, size.y
         );
-        // Comment out to hide lead names for simplicity
         // this.graphics.fillText(
         //     leadDefn.name,
         //     drawPos.x, drawPos.y + size.y
@@ -442,9 +461,11 @@
         }
     };
     Layout.prototype.update = function() {
-        for (var i = 0; i < this.components.length; i++) {
-            var component = this.components[i];
-            component.update(this);
+        for (var pass = 0; pass < 5; pass++) {
+            for (var i = 0; i < this.components.length; i++) {
+                var component = this.components[i];
+                component.update(this);
+            }
         }
     };
 
@@ -486,9 +507,9 @@
                     new Component("Light", "Probe", new Coords(350, 150)),
                 ],
                 [
-                    new Wire("WireA", new Coords(125, 100), [new Connection("SwitchA", "Out"), new Connection("And1", "InA")]),
-                    new Wire("WireB", new Coords(125, 200), [new Connection("SwitchB", "Out"), new Connection("And1", "InB")]),
-                    new Wire("WireOut", new Coords(275, 150), [new Connection("And1", "Out"), new Connection("Light", "In")]),
+                    new Wire("WireA", null, [new Connection("SwitchA", "Out"), new Connection("And1", "InA")]),
+                    new Wire("WireB", null, [new Connection("SwitchB", "Out"), new Connection("And1", "InB")]),
+                    new Wire("WireOut", null, [new Connection("And1", "Out"), new Connection("Light", "In")]),
                 ]
             ),
             "OR": new Layout(
@@ -500,9 +521,9 @@
                     new Component("Light", "Probe", new Coords(350, 150)),
                 ],
                 [
-                    new Wire("WireA", new Coords(125, 100), [new Connection("SwitchA", "Out"), new Connection("Or1", "InA")]),
-                    new Wire("WireB", new Coords(125, 200), [new Connection("SwitchB", "Out"), new Connection("Or1", "InB")]),
-                    new Wire("WireOut", new Coords(275, 150), [new Connection("Or1", "Out"), new Connection("Light", "In")]),
+                    new Wire("WireA", null, [new Connection("SwitchA", "Out"), new Connection("Or1", "InA")]),
+                    new Wire("WireB", null, [new Connection("SwitchB", "Out"), new Connection("Or1", "InB")]),
+                    new Wire("WireOut", null, [new Connection("Or1", "Out"), new Connection("Light", "In")]),
                 ]
             ),
             "NOT": new Layout(
@@ -513,8 +534,8 @@
                     new Component("Light", "Probe", new Coords(350, 150)),
                 ],
                 [
-                    new Wire("WireA", new Coords(125, 150), [new Connection("SwitchA", "Out"), new Connection("Not1", "In")]),
-                    new Wire("WireOut", new Coords(275, 150), [new Connection("Not1", "Out"), new Connection("Light", "In")]),
+                    new Wire("WireA", null, [new Connection("SwitchA", "Out"), new Connection("Not1", "In")]),
+                    new Wire("WireOut", null, [new Connection("Not1", "Out"), new Connection("Light", "In")]),
                 ]
             ),
             "XOR": new Layout(
@@ -526,9 +547,9 @@
                     new Component("Light", "Probe", new Coords(350, 150)),
                 ],
                 [
-                    new Wire("WireA", new Coords(125, 100), [new Connection("SwitchA", "Out"), new Connection("Xor1", "InA")]),
-                    new Wire("WireB", new Coords(125, 200), [new Connection("SwitchB", "Out"), new Connection("Xor1", "InB")]),
-                    new Wire("WireOut", new Coords(275, 150), [new Connection("Xor1", "Out"), new Connection("Light", "In")]),
+                    new Wire("WireA", null, [new Connection("SwitchA", "Out"), new Connection("Xor1", "InA")]),
+                    new Wire("WireB", null, [new Connection("SwitchB", "Out"), new Connection("Xor1", "InB")]),
+                    new Wire("WireOut", null, [new Connection("Xor1", "Out"), new Connection("Light", "In")]),
                 ]
             ),
             "NAND": new Layout(
@@ -540,9 +561,23 @@
                     new Component("Light", "Probe", new Coords(350, 150)),
                 ],
                 [
-                    new Wire("WireA", new Coords(125, 100), [new Connection("SwitchA", "Out"), new Connection("Nand1", "InA")]),
-                    new Wire("WireB", new Coords(125, 200), [new Connection("SwitchB", "Out"), new Connection("Nand1", "InB")]),
-                    new Wire("WireOut", new Coords(275, 150), [new Connection("Nand1", "Out"), new Connection("Light", "In")]),
+                    new Wire("WireA", null, [new Connection("SwitchA", "Out"), new Connection("Nand1", "InA")]),
+                    new Wire("WireB", null, [new Connection("SwitchB", "Out"), new Connection("Nand1", "InB")]),
+                    new Wire("WireOut", null, [new Connection("Nand1", "Out"), new Connection("Light", "In")]),
+                ]
+            ),
+            "NOR": new Layout(
+                "NOR",
+                [
+                    new Component("SwitchA", "Switch", new Coords(50, 100)),
+                    new Component("SwitchB", "Switch", new Coords(50, 200)),
+                    new Component("Nor1", "GateNor", new Coords(200, 150)),
+                    new Component("Light", "Probe", new Coords(350, 150)),
+                ],
+                [
+                    new Wire("WireA", null, [new Connection("SwitchA", "Out"), new Connection("Nor1", "InA")]),
+                    new Wire("WireB", null, [new Connection("SwitchB", "Out"), new Connection("Nor1", "InB")]),
+                    new Wire("WireOut", null, [new Connection("Nor1", "Out"), new Connection("Light", "In")]),
                 ]
             ),
             "Series": new Layout(
@@ -555,10 +590,10 @@
                     new Component("Light", "Probe", new Coords(500, 150)),
                 ],
                 [
-                    new Wire("WireA", new Coords(125, 100), [new Connection("SwitchA", "Out"), new Connection("Not1", "In")]),
-                    new Wire("WireB", new Coords(125, 200), [new Connection("SwitchB", "Out"), new Connection("And1", "InB")]),
-                    new Wire("WireNotOut", new Coords(275, 100), [new Connection("Not1", "Out"), new Connection("And1", "InA")]),
-                    new Wire("WireOut", new Coords(425, 150), [new Connection("And1", "Out"), new Connection("Light", "In")]),
+                    new Wire("WireA", null, [new Connection("SwitchA", "Out"), new Connection("Not1", "In")]),
+                    new Wire("WireB", null, [new Connection("SwitchB", "Out"), new Connection("And1", "InB")]),
+                    new Wire("WireNotOut", null, [new Connection("Not1", "Out"), new Connection("And1", "InA")]),
+                    new Wire("WireOut", null, [new Connection("And1", "Out"), new Connection("Light", "In")]),
                 ]
             ),
             "Parallel": new Layout(
@@ -574,13 +609,30 @@
                     new Component("Light", "Probe", new Coords(500, 150)),
                 ],
                 [
-                    new Wire("WireA", new Coords(125, 50), [new Connection("SwitchA", "Out"), new Connection("And1", "InA")]),
-                    new Wire("WireB", new Coords(125, 100), [new Connection("SwitchB", "Out"), new Connection("And1", "InB")]),
-                    new Wire("WireC", new Coords(125, 200), [new Connection("SwitchC", "Out"), new Connection("And2", "InA")]),
-                    new Wire("WireD", new Coords(125, 250), [new Connection("SwitchD", "Out"), new Connection("And2", "InB")]),
-                    new Wire("WireAnd1Out", new Coords(275, 75), [new Connection("And1", "Out"), new Connection("Or1", "InA")]),
-                    new Wire("WireAnd2Out", new Coords(275, 225), [new Connection("And2", "Out"), new Connection("Or1", "InB")]),
-                    new Wire("WireOut", new Coords(425, 150), [new Connection("Or1", "Out"), new Connection("Light", "In")]),
+                    new Wire("WireA", null, [new Connection("SwitchA", "Out"), new Connection("And1", "InA")]),
+                    new Wire("WireB", null, [new Connection("SwitchB", "Out"), new Connection("And1", "InB")]),
+                    new Wire("WireC", null, [new Connection("SwitchC", "Out"), new Connection("And2", "InA")]),
+                    new Wire("WireD", null, [new Connection("SwitchD", "Out"), new Connection("And2", "InB")]),
+                    new Wire("WireAnd1Out", null, [new Connection("And1", "Out"), new Connection("Or1", "InA")]),
+                    new Wire("WireAnd2Out", null, [new Connection("And2", "Out"), new Connection("Or1", "InB")]),
+                    new Wire("WireOut", null, [new Connection("Or1", "Out"), new Connection("Light", "In")]),
+                ]
+            ),
+            "SRFlipFlop": new Layout(
+                "SRFlipFlop",
+                [
+                    new Component("SwitchS", "Switch", new Coords(50, 100)),
+                    new Component("SwitchR", "Switch", new Coords(50, 200)),
+                    new Component("Nor1", "GateNor", new Coords(200, 100)),
+                    new Component("Nor2", "GateNor", new Coords(200, 200)),
+                    new Component("ProbeQ", "Probe", new Coords(350, 100)),
+                    new Component("ProbeQbar", "Probe", new Coords(350, 200)),
+                ],
+                [
+                    new Wire("WireS", null, [new Connection("SwitchS", "Out"), new Connection("Nor2", "InA")]),
+                    new Wire("WireR", null, [new Connection("SwitchR", "Out"), new Connection("Nor1", "InA")]),
+                    new Wire("WireQ", new Coords(240, 120), [new Connection("Nor1", "Out"), new Connection("ProbeQ", "In"), new Connection("Nor2", "InB")]),
+                    new Wire("WireQbar", new Coords(240, 220), [new Connection("Nor2", "Out"), new Connection("ProbeQbar", "In"), new Connection("Nor1", "InB")]),
                 ]
             )
         };
