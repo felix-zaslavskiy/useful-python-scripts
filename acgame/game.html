@@ -441,6 +441,7 @@
         this.layout = layout;
     }
     Universe.prototype.initialize = function() {
+        this.componentDefns = ComponentDefn.Instances._All;
         this.layout.initialize();
     };
     Universe.prototype.update = function() {
