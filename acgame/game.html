@@ -17,6 +17,7 @@
         <option value="ParallelORsToAND">Parallel (Two ORs to AND)</option>
         <option value="ParallelXORsToNOR">Parallel (Two XORs to NOR)</option>
         <option value="SRFlipFlop">SR Flip-Flop</option>
+        <option value="Elevator">Elevator</option>
     </select>
     <button id="buttonRun">Run</button>
 </div>
@@ -236,6 +237,90 @@
                     // do nothing
                 }
             ),
+            new ComponentDefn(
+                "Clock",
+                new Coords(30, 20),
+                [
+                    new ComponentLeadDefn("Out", new Coords(30, 5)),
+                ],
+                function(displayHelper, component) {
+                    var center = component.pos.clone().add(component.defn().sizeHalf);
+                    displayHelper.graphics.fillText("CLK", center.x, center.y);
+                },
+                function(layout, component) {
+                    if (component.state == null) component.state = 0;
+                    component.state = 1 - component.state;
+                    component.lead("Out").signalLevel = component.state;
+                }
+            ),
+            new ComponentDefn(
+                "DFlipFlop",
+                new Coords(40, 30),
+                [
+                    new ComponentLeadDefn("D", new Coords(-20, 5)),
+                    new ComponentLeadDefn("Clock", new Coords(-20, 15)),
+                    new ComponentLeadDefn("Q", new Coords(40, 5)),
+                    new ComponentLeadDefn("Qbar", new Coords(40, 15)),
+                ],
+                function(displayHelper, component) {
+                    var pos = component.pos;
+                    var size = component.defn().size;
+                    displayHelper.graphics.strokeRect(pos.x, pos.y, size.x, size.y);
+                    displayHelper.graphics.fillText("D FF", pos.x + 10, pos.y + 15);
+                },
+                function(layout, component) {
+                    if (component.q == null) { component.q = 0; component.prev_clock = 0; }
+                    var clockIn = component.lead("Clock").signalLevel;
+                    if (clockIn === 1 && component.prev_clock === 0) {
+                        component.q = component.lead("D").signalLevel;
+                    }
+                    component.prev_clock = clockIn;
+                    component.lead("Q").signalLevel = component.q;
+                    component.lead("Qbar").signalLevel = 1 - component.q;
+                }
+            ),
+            new ComponentDefn(
+                "UpDownCounter",
+                new Coords(60, 40),
+                [
+                    new ComponentLeadDefn("Clock", new Coords(-30, 20)),
+                    new ComponentLeadDefn("UpEnable", new Coords(-30, 5)),
+                    new ComponentLeadDefn("DownEnable", new Coords(-30, 15)),
+                    new ComponentLeadDefn("TopPulse", new Coords(60, 5)),
+                    new ComponentLeadDefn("BottomPulse", new Coords(60, 15)),
+                ],
+                function(displayHelper, component) {
+                    var pos = component.pos;
+                    var size = component.defn().size;
+                    displayHelper.graphics.strokeRect(pos.x, pos.y, size.x, size.y);
+                    displayHelper.graphics.fillText("Counter", pos.x + 5, pos.y + 10);
+                    displayHelper.graphics.fillText("Pos: " + component.count, pos.x + 5, pos.y + 30);
+                    // Draw shaft and elevator
+                    var shaftX = pos.x + size.x + 20;
+                    var shaftY = pos.y - 100; // Adjust to fit better
+                    var shaftHeight = 300; // Larger shaft
+                    displayHelper.graphics.strokeRect(shaftX, shaftY, 20, shaftHeight);
+                    var elevY = shaftY + shaftHeight - (component.count / 100 * shaftHeight);
+                    displayHelper.graphics.fillRect(shaftX, elevY - 10, 20, 20);
+                },
+                function(layout, component) {
+                    if (component.count == null) { component.count = 50; component.prev_clock = 0; }
+                    var clockIn = component.lead("Clock").signalLevel;
+                    var prev_count = component.count;
+                    if (clockIn === 1 && component.prev_clock === 0) {
+                        if (component.lead("UpEnable").signalLevel === 1) {
+                            component.count = Math.min(100, component.count + 1);
+                        } else if (component.lead("DownEnable").signalLevel === 1) {
+                            component.count = Math.max(0, component.count - 1);
+                        }
+                    }
+                    component.prev_clock = clockIn;
+                    var topPulse = (prev_count < 100 && component.count === 100) ? 1 : 0;
+                    var bottomPulse = (prev_count > 0 && component.count === 0) ? 1 : 0;
+                    component.lead("TopPulse").signalLevel = topPulse;
+                    component.lead("BottomPulse").signalLevel = bottomPulse;
+                }
+            ),
         ].addLookups("name");
     }
 
@@ -322,10 +407,16 @@
         }
         var label = defn.name.startsWith("Gate") ? defn.name.substring(4) : "";
         if (defn.name === "Probe") {
-            label = component.name.replace("Probe", "").replace("Light", "Light");
+            label = component.name.replace("Probe", "");
             if (component.name === "Light") label = "";
         } else if (defn.name === "Switch") {
             label = component.name.replace("Switch", "");
+        } else if (defn.name === "Clock") {
+            label = "Clock";
+        } else if (defn.name === "DFlipFlop") {
+            label = "D FF";
+        } else if (defn.name === "UpDownCounter") {
+            label = "Counter";
         }
         this.graphics.fillText(
             label,
@@ -411,7 +502,7 @@
             this.graphics.moveTo(branchX, branchY);
             this.graphics.bezierCurveTo(cp1X, cp1Y, cp2X, cp2Y, posFeedback.x, posFeedback.y);
             this.graphics.stroke();
-        } else {
+        } else if (wire.pos != null) {
             var wirePos = wire.pos;
             for (var i = 0; i < connections.length; i++) {
                 var connection = connections[i];
@@ -454,12 +545,22 @@
             Globals.Instance.universe.update();
             logStateIfSRFlipFlop();
         };
+        this.timer = null;
         document.getElementById("selectCircuit").onchange = function() {
             var circuitName = this.value;
             Globals.Instance.universe.layout = DemoData.layouts()[circuitName];
             Globals.Instance.universe.layout.initialize();
             Globals.Instance.universe.update();
             initStateTableIfSRFlipFlop();
+            if (Globals.Instance.inputHelper.timer) {
+                clearInterval(Globals.Instance.inputHelper.timer);
+                Globals.Instance.inputHelper.timer = null;
+            }
+            if (circuitName === "Elevator") {
+                Globals.Instance.inputHelper.timer = setInterval(function() {
+                    Globals.Instance.universe.update();
+                }, 1000);
+            }
         };
     };
     InputHelper.prototype.handleEventMouseDown = function(event) {
@@ -756,6 +857,70 @@
                     new Wire("WireQ", new Coords(240, 120), [new Connection("Nor1", "Out"), new Connection("ProbeQ", "In"), new Connection("Nor2", "InA")]),
                     new Wire("WireQbar", new Coords(240, 220), [new Connection("Nor2", "Out"), new Connection("ProbeQbar", "In"), new Connection("Nor1", "InB")]),
                 ]
+            ),
+            "Elevator": new Layout(
+                "Elevator",
+                [
+                    new Component("SwitchU", "Switch", new Coords(50, 100)),
+                    new Component("SwitchD", "Switch", new Coords(50, 200)),
+                    new Component("SwitchS", "Switch", new Coords(50, 300)),
+                    new Component("Clock1", "Clock", new Coords(50, 400)),
+                    new Component("DFF_U", "DFlipFlop", new Coords(200, 100)),
+                    new Component("DFF_D", "DFlipFlop", new Coords(200, 200)),
+                    new Component("Not_DelayedU", "GateNot", new Coords(300, 100)),
+                    new Component("Not_DelayedD", "GateNot", new Coords(300, 200)),
+                    new Component("And_UpSetPulse", "GateAnd", new Coords(350, 100)),
+                    new Component("And_DownSetPulse", "GateAnd", new Coords(350, 200)),
+                    new Component("Not_D", "GateNot", new Coords(200, 150)),
+                    new Component("Not_U", "GateNot", new Coords(200, 250)),
+                    new Component("Not_S", "GateNot", new Coords(200, 300)),
+                    new Component("Or_ResetUp1", "GateOr", new Coords(450, 150)),
+                    new Component("Or_ResetUp2", "GateOr", new Coords(500, 150)),
+                    new Component("Or_ResetDown1", "GateOr", new Coords(450, 250)),
+                    new Component("Or_ResetDown2", "GateOr", new Coords(500, 250)),
+                    new Component("And_UpValid1", "GateAnd", new Coords(400, 100)),
+                    new Component("And_UpValid2", "GateAnd", new Coords(450, 100)),
+                    new Component("And_DownValid1", "GateAnd", new Coords(400, 200)),
+                    new Component("And_DownValid2", "GateAnd", new Coords(450, 200)),
+                    new Component("NorUp1", "GateNor", new Coords(550, 100)),
+                    new Component("NorUp2", "GateNor", new Coords(550, 140)),
+                    new Component("NorDown1", "GateNor", new Coords(550, 200)),
+                    new Component("NorDown2", "GateNor", new Coords(550, 240)),
+                    new Component("Counter1", "UpDownCounter", new Coords(650, 150)),
+                    new Component("Probe_UpMotor", "Probe", new Coords(750, 100)),
+                    new Component("Probe_DownMotor", "Probe", new Coords(750, 200)),
+                    new Component("Probe_TopSensor", "Probe", new Coords(750, 300)),
+                    new Component("Probe_BottomSensor", "Probe", new Coords(750, 350)),
+                ],
+                [
+                    new Wire("WireClock", new Coords(100, 350), [new Connection("Clock1", "Out"), new Connection("DFF_U", "Clock"), new Connection("DFF_D", "Clock"), new Connection("Counter1", "Clock")]),
+                    new Wire("WireU", new Coords(100, 100), [new Connection("SwitchU", "Out"), new Connection("DFF_U", "D"), new Connection("And_UpSetPulse", "InA"), new Connection("Not_U", "In")]),
+                    new Wire("WireD", new Coords(100, 200), [new Connection("SwitchD", "Out"), new Connection("DFF_D", "D"), new Connection("And_DownSetPulse", "InA"), new Connection("Not_D", "In")]),
+                    new Wire("WireS", new Coords(100, 300), [new Connection("SwitchS", "Out"), new Connection("Not_S", "In"), new Connection("Or_ResetUp1", "InB"), new Connection("Or_ResetDown1", "InB")]),
+                    new Wire("WireDelayedU", null, [new Connection("DFF_U", "Q"), new Connection("Not_DelayedU", "In")]),
+                    new Wire("WireNotDelayedU", null, [new Connection("Not_DelayedU", "Out"), new Connection("And_UpSetPulse", "InB")]),
+                    new Wire("WireDelayedD", null, [new Connection("DFF_D", "Q"), new Connection("Not_DelayedD", "In")]),
+                    new Wire("WireNotDelayedD", null, [new Connection("Not_DelayedD", "Out"), new Connection("And_DownSetPulse", "InB")]),
+                    new Wire("WireUpSetPulse", new Coords(375, 125), [new Connection("And_UpSetPulse", "Out"), new Connection("And_UpValid1", "InA"), new Connection("Or_ResetDown1", "InA")]),
+                    new Wire("WireDownSetPulse", new Coords(375, 225), [new Connection("And_DownSetPulse", "Out"), new Connection("And_DownValid1", "InA"), new Connection("Or_ResetUp1", "InA")]),
+                    new Wire("WireNotD", null, [new Connection("Not_D", "Out"), new Connection("And_UpValid1", "InB")]),
+                    new Wire("WireNotU", null, [new Connection("Not_U", "Out"), new Connection("And_DownValid1", "InB")]),
+                    new Wire("WireNotS", new Coords(250, 300), [new Connection("Not_S", "Out"), new Connection("And_UpValid2", "InB"), new Connection("And_DownValid2", "InB")]),
+                    new Wire("WireUpValid1", null, [new Connection("And_UpValid1", "Out"), new Connection("And_UpValid2", "InA")]),
+                    new Wire("WireDownValid1", null, [new Connection("And_DownValid1", "Out"), new Connection("And_DownValid2", "InA")]),
+                    new Wire("WireSetUp", null, [new Connection("And_UpValid2", "Out"), new Connection("NorUp2", "InB")]),
+                    new Wire("WireSetDown", null, [new Connection("And_DownValid2", "Out"), new Connection("NorDown2", "InB")]),
+                    new Wire("WireResetUp1", null, [new Connection("Or_ResetUp1", "Out"), new Connection("Or_ResetUp2", "InA")]),
+                    new Wire("WireResetDown1", null, [new Connection("Or_ResetDown1", "Out"), new Connection("Or_ResetDown2", "InA")]),
+                    new Wire("WireTopPulse", new Coords(700, 125), [new Connection("Counter1", "TopPulse"), new Connection("Or_ResetUp2", "InB"), new Connection("Probe_TopSensor", "In")]),
+                    new Wire("WireBottomPulse", new Coords(700, 225), [new Connection("Counter1", "BottomPulse"), new Connection("Or_ResetDown2", "InB"), new Connection("Probe_BottomSensor", "In")]),
+                    new Wire("WireResetUp", null, [new Connection("Or_ResetUp2", "Out"), new Connection("NorUp1", "InA")]),
+                    new Wire("WireResetDown", null, [new Connection("Or_ResetDown2", "Out"), new Connection("NorDown1", "InA")]),
+                    new Wire("WireUpMotor", new Coords(600, 120), [new Connection("NorUp1", "Out"), new Connection("Counter1", "UpEnable"), new Connection("Probe_UpMotor", "In"), new Connection("NorUp2", "InA")]),
+                    new Wire("WireDownMotor", new Coords(600, 220), [new Connection("NorDown1", "Out"), new Connection("Counter1", "DownEnable"), new Connection("Probe_DownMotor", "In"), new Connection("NorDown2", "InA")]),
+                    new Wire("WireUpFeedback", null, [new Connection("NorUp2", "Out"), new Connection("NorUp1", "InB")]),
+                    new Wire("WireDownFeedback", null, [new Connection("NorDown2", "Out"), new Connection("NorDown1", "InB")]),
+                ]
             )
         };
     };
@@ -767,7 +932,7 @@
         var layouts = DemoData.layouts();
         var universe = new Universe("Demo", layouts["AND"]);
         Globals.Instance.initialize(
-            new Coords(600, 400), // viewSizeInPixels
+            new Coords(900, 500), // Increased viewSizeInPixels
             universe
         );
         initStateTableIfSRFlipFlop();
