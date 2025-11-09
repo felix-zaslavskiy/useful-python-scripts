@@ -173,7 +173,16 @@
                     new ComponentLeadDefn("InB", new Coords(-20, 25)),
                     new ComponentLeadDefn("Out", new Coords(30, 15)),
                 ],
-                null,
+                function(displayHelper, component) {
+                    var pos = component.pos;
+                    var size = component.defn().size;
+                    displayHelper.graphics.strokeRect(pos.x, pos.y, size.x, size.y);
+                    displayHelper.graphics.fillText("NOR", pos.x + 5, pos.y + 20);
+                    // Add lead labels
+                    displayHelper.graphics.fillText("InA", pos.x - 30, pos.y + 10);
+                    displayHelper.graphics.fillText("InB", pos.x - 30, pos.y + 30);
+                    displayHelper.graphics.fillText("Out", pos.x + size.x + 5, pos.y + 20);
+                },
                 function(layout, component) {
                     var inA = component.lead("InA");
                     var inB = component.lead("InB");
@@ -281,24 +290,30 @@
             ),
             new ComponentDefn(
                 "UpDownCounter",
-                new Coords(60, 40),
+                new Coords(80, 60),  // Increased size for labels
                 [
-                    new ComponentLeadDefn("Clock", new Coords(-30, 20)),
-                    new ComponentLeadDefn("UpEnable", new Coords(-30, 5)),
-                    new ComponentLeadDefn("DownEnable", new Coords(-30, 15)),
-                    new ComponentLeadDefn("TopPulse", new Coords(60, 5)),
-                    new ComponentLeadDefn("BottomPulse", new Coords(60, 15)),
+                    new ComponentLeadDefn("Clock", new Coords(-40, 30)),
+                    new ComponentLeadDefn("UpEnable", new Coords(-40, 10)),
+                    new ComponentLeadDefn("DownEnable", new Coords(-40, 50)),
+                    new ComponentLeadDefn("TopPulse", new Coords(80, 10)),
+                    new ComponentLeadDefn("BottomPulse", new Coords(80, 50)),
                 ],
                 function(displayHelper, component) {
                     var pos = component.pos;
                     var size = component.defn().size;
                     displayHelper.graphics.strokeRect(pos.x, pos.y, size.x, size.y);
-                    displayHelper.graphics.fillText("Counter", pos.x + 5, pos.y + 10);
-                    displayHelper.graphics.fillText("Pos: " + component.count, pos.x + 5, pos.y + 30);
+                    displayHelper.graphics.fillText("Counter", pos.x + 10, pos.y + 20);
+                    displayHelper.graphics.fillText("Pos: " + component.count, pos.x + 10, pos.y + 40);
+                    // Lead labels
+                    displayHelper.graphics.fillText("UpEn", pos.x - 35, pos.y + 15);
+                    displayHelper.graphics.fillText("Clk", pos.x - 35, pos.y + 35);
+                    displayHelper.graphics.fillText("DnEn", pos.x - 35, pos.y + 55);
+                    displayHelper.graphics.fillText("TopPls", pos.x + size.x + 5, pos.y + 15);
+                    displayHelper.graphics.fillText("BotPls", pos.x + size.x + 5, pos.y + 55);
                     // Draw shaft and elevator
                     var shaftX = pos.x + size.x + 20;
-                    var shaftY = pos.y - 100; // Adjust to fit better
-                    var shaftHeight = 300; // Larger shaft
+                    var shaftY = pos.y - 100;
+                    var shaftHeight = 300;
                     displayHelper.graphics.strokeRect(shaftX, shaftY, 20, shaftHeight);
                     var elevY = shaftY + shaftHeight - (component.count / 100 * shaftHeight);
                     displayHelper.graphics.fillRect(shaftX, elevY - 10, 20, 20);
@@ -519,7 +534,7 @@
         divMain.appendChild(canvas);
         this.canvas = canvas;
         this.graphics = canvas.getContext("2d");
-        this.graphics.font = "12px sans-serif";
+        this.graphics.font = "10px sans-serif";  // Smaller font for labels
         this.graphics.textAlign = "left";
         this.graphics.textBaseline = "middle";
         this.graphics.lineWidth = 2;
@@ -889,10 +904,10 @@
                     new Component("And_UpValid2", "GateAnd", new Coords(650, 50)),
                     new Component("And_DownValid1", "GateAnd", new Coords(550, 200)),
                     new Component("And_DownValid2", "GateAnd", new Coords(650, 200)),
-                    new Component("NorUp1", "GateNor", new Coords(850, 50)),
-                    new Component("NorUp2", "GateNor", new Coords(850, 100)),
-                    new Component("NorDown1", "GateNor", new Coords(850, 200)),
-                    new Component("NorDown2", "GateNor", new Coords(850, 250)),
+                    new Component("NorUp1", "GateNor", new Coords(850, 30)),
+                    new Component("NorUp2", "GateNor", new Coords(850, 80)),
+                    new Component("NorDown1", "GateNor", new Coords(850, 180)),
+                    new Component("NorDown2", "GateNor", new Coords(850, 230)),
                     new Component("Counter1", "UpDownCounter", new Coords(1000, 150)),
                     new Component("Probe_UpMotor", "Probe", new Coords(1150, 50)),
                     new Component("Probe_DownMotor", "Probe", new Coords(1150, 200)),
@@ -923,8 +938,8 @@
                     new Wire("WireBottomPulse", new Coords(900, 225), [new Connection("Counter1", "BottomPulse"), new Connection("Or_ResetDown2", "InB"), new Connection("Probe_BottomSensor", "In")]),
                     new Wire("WireResetUp", null, [new Connection("Or_ResetUp2", "Out"), new Connection("NorUp1", "InA")]),
                     new Wire("WireResetDown", null, [new Connection("Or_ResetDown2", "Out"), new Connection("NorDown1", "InA")]),
-                    new Wire("WireUpMotor", new Coords(925, 75), [new Connection("NorUp1", "Out"), new Connection("Counter1", "UpEnable"), new Connection("Probe_UpMotor", "In"), new Connection("NorUp2", "InA")]),
-                    new Wire("WireDownMotor", new Coords(925, 225), [new Connection("NorDown1", "Out"), new Connection("Counter1", "DownEnable"), new Connection("Probe_DownMotor", "In"), new Connection("NorDown2", "InA")]),
+                    new Wire("WireUpMotor", new Coords(925, 55), [new Connection("NorUp1", "Out"), new Connection("Counter1", "UpEnable"), new Connection("Probe_UpMotor", "In"), new Connection("NorUp2", "InA")]),
+                    new Wire("WireDownMotor", new Coords(925, 205), [new Connection("NorDown1", "Out"), new Connection("Counter1", "DownEnable"), new Connection("Probe_DownMotor", "In"), new Connection("NorDown2", "InA")]),
                     new Wire("WireUpFeedback", null, [new Connection("NorUp2", "Out"), new Connection("NorUp1", "InB")]),
                     new Wire("WireDownFeedback", null, [new Connection("NorDown2", "Out"), new Connection("NorDown1", "InB")]),
                 ]
