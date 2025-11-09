@@ -550,13 +550,21 @@
             Globals.Instance.universe.layout = DemoData.layouts()[circuitName];
             Globals.Instance.universe.layout.initialize();
             Globals.Instance.universe.update();
+            if (circuitName === "Elevator") {
+                var layout = Globals.Instance.universe.layout;
+                var switchS = layout.components["SwitchS"];
+                switchS.state = 1;
+                layout.update();
+                switchS.state = 0;
+                Globals.Instance.universe.update();
+            }
             initStateTableIfSRFlipFlop();
-            if (Globals.Instance.inputHelper.timer) {
-                clearInterval(Globals.Instance.inputHelper.timer);
-                Globals.Instance.inputHelper.timer = null;
+            if (this.timer) {
+                clearInterval(this.timer);
+                this.timer = null;
             }
             if (circuitName === "Elevator") {
-                Globals.Instance.inputHelper.timer = setInterval(function() {
+                this.timer = setInterval(function() {
                     Globals.Instance.universe.update();
                 }, 1000);
             }
@@ -864,59 +872,59 @@
                     new Component("SwitchD", "Switch", new Coords(50, 200)),
                     new Component("SwitchS", "Switch", new Coords(50, 350)),
                     new Component("Clock1", "Clock", new Coords(50, 500)),
-                    new Component("DFF_U", "DFlipFlop", new Coords(250, 50)),
-                    new Component("DFF_D", "DFlipFlop", new Coords(250, 200)),
-                    new Component("Not_DelayedU", "GateNot", new Coords(400, 50)),
-                    new Component("Not_DelayedD", "GateNot", new Coords(400, 200)),
-                    new Component("And_UpSetPulse", "GateAnd", new Coords(500, 50)),
-                    new Component("And_DownSetPulse", "GateAnd", new Coords(500, 200)),
-                    new Component("Not_D", "GateNot", new Coords(250, 100)),
-                    new Component("Not_U", "GateNot", new Coords(250, 250)),
-                    new Component("Not_S", "GateNot", new Coords(250, 350)),
-                    new Component("Or_ResetUp1", "GateOr", new Coords(700, 100)),
-                    new Component("Or_ResetUp2", "GateOr", new Coords(800, 100)),
-                    new Component("Or_ResetDown1", "GateOr", new Coords(700, 250)),
-                    new Component("Or_ResetDown2", "GateOr", new Coords(800, 250)),
-                    new Component("And_UpValid1", "GateAnd", new Coords(600, 50)),
-                    new Component("And_UpValid2", "GateAnd", new Coords(700, 50)),
-                    new Component("And_DownValid1", "GateAnd", new Coords(600, 200)),
-                    new Component("And_DownValid2", "GateAnd", new Coords(700, 200)),
-                    new Component("NorUp1", "GateNor", new Coords(900, 50)),
-                    new Component("NorUp2", "GateNor", new Coords(900, 100)),
-                    new Component("NorDown1", "GateNor", new Coords(900, 200)),
-                    new Component("NorDown2", "GateNor", new Coords(900, 250)),
-                    new Component("Counter1", "UpDownCounter", new Coords(1050, 150)),
-                    new Component("Probe_UpMotor", "Probe", new Coords(1200, 50)),
-                    new Component("Probe_DownMotor", "Probe", new Coords(1200, 200)),
-                    new Component("Probe_TopSensor", "Probe", new Coords(1200, 100)),
-                    new Component("Probe_BottomSensor", "Probe", new Coords(1200, 250)),
+                    new Component("DFF_U", "DFlipFlop", new Coords(200, 50)),
+                    new Component("DFF_D", "DFlipFlop", new Coords(200, 200)),
+                    new Component("Not_DelayedU", "GateNot", new Coords(350, 50)),
+                    new Component("Not_DelayedD", "GateNot", new Coords(350, 200)),
+                    new Component("And_UpSetPulse", "GateAnd", new Coords(450, 50)),
+                    new Component("And_DownSetPulse", "GateAnd", new Coords(450, 200)),
+                    new Component("Not_D", "GateNot", new Coords(200, 100)),
+                    new Component("Not_U", "GateNot", new Coords(200, 250)),
+                    new Component("Not_S", "GateNot", new Coords(200, 350)),
+                    new Component("Or_ResetUp1", "GateOr", new Coords(650, 100)),
+                    new Component("Or_ResetUp2", "GateOr", new Coords(750, 100)),
+                    new Component("Or_ResetDown1", "GateOr", new Coords(650, 250)),
+                    new Component("Or_ResetDown2", "GateOr", new Coords(750, 250)),
+                    new Component("And_UpValid1", "GateAnd", new Coords(550, 50)),
+                    new Component("And_UpValid2", "GateAnd", new Coords(650, 50)),
+                    new Component("And_DownValid1", "GateAnd", new Coords(550, 200)),
+                    new Component("And_DownValid2", "GateAnd", new Coords(650, 200)),
+                    new Component("NorUp1", "GateNor", new Coords(850, 50)),
+                    new Component("NorUp2", "GateNor", new Coords(850, 100)),
+                    new Component("NorDown1", "GateNor", new Coords(850, 200)),
+                    new Component("NorDown2", "GateNor", new Coords(850, 250)),
+                    new Component("Counter1", "UpDownCounter", new Coords(1000, 150)),
+                    new Component("Probe_UpMotor", "Probe", new Coords(1150, 50)),
+                    new Component("Probe_DownMotor", "Probe", new Coords(1150, 200)),
+                    new Component("Probe_TopSensor", "Probe", new Coords(1150, 100)),
+                    new Component("Probe_BottomSensor", "Probe", new Coords(1150, 250)),
                 ],
                 [
-                    new Wire("WireClock", new Coords(150, 300), [new Connection("Clock1", "Out"), new Connection("DFF_U", "Clock"), new Connection("DFF_D", "Clock"), new Connection("Counter1", "Clock")]),
-                    new Wire("WireU", new Coords(150, 50), [new Connection("SwitchU", "Out"), new Connection("DFF_U", "D"), new Connection("And_UpSetPulse", "InA"), new Connection("Not_U", "In")]),
-                    new Wire("WireD", new Coords(150, 200), [new Connection("SwitchD", "Out"), new Connection("DFF_D", "D"), new Connection("And_DownSetPulse", "InA"), new Connection("Not_D", "In")]),
-                    new Wire("WireS", new Coords(150, 350), [new Connection("SwitchS", "Out"), new Connection("Not_S", "In"), new Connection("Or_ResetUp1", "InB"), new Connection("Or_ResetDown1", "InB")]),
+                    new Wire("WireClock", new Coords(100, 300), [new Connection("Clock1", "Out"), new Connection("DFF_U", "Clock"), new Connection("DFF_D", "Clock"), new Connection("Counter1", "Clock")]),
+                    new Wire("WireU", new Coords(100, 50), [new Connection("SwitchU", "Out"), new Connection("DFF_U", "D"), new Connection("And_UpSetPulse", "InA"), new Connection("Not_U", "In")]),
+                    new Wire("WireD", new Coords(100, 200), [new Connection("SwitchD", "Out"), new Connection("DFF_D", "D"), new Connection("And_DownSetPulse", "InA"), new Connection("Not_D", "In")]),
+                    new Wire("WireS", new Coords(100, 350), [new Connection("SwitchS", "Out"), new Connection("Not_S", "In"), new Connection("Or_ResetUp1", "InB"), new Connection("Or_ResetDown1", "InB")]),
                     new Wire("WireDelayedU", null, [new Connection("DFF_U", "Q"), new Connection("Not_DelayedU", "In")]),
                     new Wire("WireNotDelayedU", null, [new Connection("Not_DelayedU", "Out"), new Connection("And_UpSetPulse", "InB")]),
                     new Wire("WireDelayedD", null, [new Connection("DFF_D", "Q"), new Connection("Not_DelayedD", "In")]),
                     new Wire("WireNotDelayedD", null, [new Connection("Not_DelayedD", "Out"), new Connection("And_DownSetPulse", "InB")]),
-                    new Wire("WireUpSetPulse", new Coords(550, 75), [new Connection("And_UpSetPulse", "Out"), new Connection("And_UpValid1", "InA"), new Connection("Or_ResetDown1", "InA")]),
-                    new Wire("WireDownSetPulse", new Coords(550, 225), [new Connection("And_DownSetPulse", "Out"), new Connection("And_DownValid1", "InA"), new Connection("Or_ResetUp1", "InA")]),
+                    new Wire("WireUpSetPulse", new Coords(500, 75), [new Connection("And_UpSetPulse", "Out"), new Connection("And_UpValid1", "InA"), new Connection("Or_ResetDown1", "InA")]),
+                    new Wire("WireDownSetPulse", new Coords(500, 225), [new Connection("And_DownSetPulse", "Out"), new Connection("And_DownValid1", "InA"), new Connection("Or_ResetUp1", "InA")]),
                     new Wire("WireNotD", null, [new Connection("Not_D", "Out"), new Connection("And_UpValid1", "InB")]),
                     new Wire("WireNotU", null, [new Connection("Not_U", "Out"), new Connection("And_DownValid1", "InB")]),
-                    new Wire("WireNotS", new Coords(300, 350), [new Connection("Not_S", "Out"), new Connection("And_UpValid2", "InB"), new Connection("And_DownValid2", "InB")]),
+                    new Wire("WireNotS", new Coords(250, 350), [new Connection("Not_S", "Out"), new Connection("And_UpValid2", "InB"), new Connection("And_DownValid2", "InB")]),
                     new Wire("WireUpValid1", null, [new Connection("And_UpValid1", "Out"), new Connection("And_UpValid2", "InA")]),
                     new Wire("WireDownValid1", null, [new Connection("And_DownValid1", "Out"), new Connection("And_DownValid2", "InA")]),
                     new Wire("WireSetUp", null, [new Connection("And_UpValid2", "Out"), new Connection("NorUp2", "InB")]),
                     new Wire("WireSetDown", null, [new Connection("And_DownValid2", "Out"), new Connection("NorDown2", "InB")]),
                     new Wire("WireResetUp1", null, [new Connection("Or_ResetUp1", "Out"), new Connection("Or_ResetUp2", "InA")]),
                     new Wire("WireResetDown1", null, [new Connection("Or_ResetDown1", "Out"), new Connection("Or_ResetDown2", "InA")]),
-                    new Wire("WireTopPulse", new Coords(950, 75), [new Connection("Counter1", "TopPulse"), new Connection("Or_ResetUp2", "InB"), new Connection("Probe_TopSensor", "In")]),
-                    new Wire("WireBottomPulse", new Coords(950, 225), [new Connection("Counter1", "BottomPulse"), new Connection("Or_ResetDown2", "InB"), new Connection("Probe_BottomSensor", "In")]),
+                    new Wire("WireTopPulse", new Coords(900, 75), [new Connection("Counter1", "TopPulse"), new Connection("Or_ResetUp2", "InB"), new Connection("Probe_TopSensor", "In")]),
+                    new Wire("WireBottomPulse", new Coords(900, 225), [new Connection("Counter1", "BottomPulse"), new Connection("Or_ResetDown2", "InB"), new Connection("Probe_BottomSensor", "In")]),
                     new Wire("WireResetUp", null, [new Connection("Or_ResetUp2", "Out"), new Connection("NorUp1", "InA")]),
                     new Wire("WireResetDown", null, [new Connection("Or_ResetDown2", "Out"), new Connection("NorDown1", "InA")]),
-                    new Wire("WireUpMotor", new Coords(975, 75), [new Connection("NorUp1", "Out"), new Connection("Counter1", "UpEnable"), new Connection("Probe_UpMotor", "In"), new Connection("NorUp2", "InA")]),
-                    new Wire("WireDownMotor", new Coords(975, 225), [new Connection("NorDown1", "Out"), new Connection("Counter1", "DownEnable"), new Connection("Probe_DownMotor", "In"), new Connection("NorDown2", "InA")]),
+                    new Wire("WireUpMotor", new Coords(925, 75), [new Connection("NorUp1", "Out"), new Connection("Counter1", "UpEnable"), new Connection("Probe_UpMotor", "In"), new Connection("NorUp2", "InA")]),
+                    new Wire("WireDownMotor", new Coords(925, 225), [new Connection("NorDown1", "Out"), new Connection("Counter1", "DownEnable"), new Connection("Probe_DownMotor", "In"), new Connection("NorDown2", "InA")]),
                     new Wire("WireUpFeedback", null, [new Connection("NorUp2", "Out"), new Connection("NorUp1", "InB")]),
                     new Wire("WireDownFeedback", null, [new Connection("NorDown2", "Out"), new Connection("NorDown1", "InB")]),
                 ]
