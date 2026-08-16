@@ -581,7 +581,7 @@
             if (circuitName === "Elevator") {
                 this.timer = setInterval(function() {
                     Globals.Instance.universe.update();
-                }, 1000);
+                }, 800);
             }
         };
     };
@@ -662,9 +662,23 @@
         }
     };
     Layout.prototype.update = function() {
-        for (var pass = 0; pass < 5; pass++) { // Multiple passes for feedback stabilization
+        var clock = this.components["Clock1"];
+        if (clock != null) {
+            clock.update(this);
+        }
+        for (var pass = 0; pass < 5; pass++) {
             for (var i = 0; i < this.components.length; i++) {
                 var component = this.components[i];
+                var defnName = component.defnName;
+                if (defnName !== "Clock" && defnName !== "DFlipFlop" && defnName !== "UpDownCounter") {
+                    component.update(this);
+                }
+            }
+        }
+        for (var i = 0; i < this.components.length; i++) {
+            var component = this.components[i];
+            var defnName = component.defnName;
+            if (defnName === "DFlipFlop" || defnName === "UpDownCounter") {
                 component.update(this);
             }
         }
